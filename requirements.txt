@@ -1,0 +1,6 @@
+pandas
+sqlalchemy
+mysql-connector-python
+chromadb
+google-genai
+streamlit
