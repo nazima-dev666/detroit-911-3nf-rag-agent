@@ -115,7 +115,7 @@ with st.sidebar:
     st.caption("AI assistant for Detroit 911 management and analysts")
     st.markdown(f'<span class="pill {"ok" if db_ok else "bad"}">{("● MySQL: " if agent.DB_BACKEND == "mysql" else "● Database: ") + db_msg if db_ok else "● Database not connected"}</span>',
                 unsafe_allow_html=True)
-    if agent.GEMINI_KEY:
+    if agent.refresh_key():
         st.markdown(f'<span class="pill ok">● Gemini: {html.escape(agent.GEMINI_MODEL)}</span>', unsafe_allow_html=True)
     else:
         st.markdown('<span class="pill warn">● Offline mode (no Gemini)</span>', unsafe_allow_html=True)
@@ -178,7 +178,7 @@ def render(a: agent.Answer, idx: int):
         st.markdown(f'<div class="answer">{md_html(a.summary)}</div>', unsafe_allow_html=True)
         df = a.df
         kind, fig = make_chart(df, a.sql)
-        t_chart, t_table, t_how = st.tabs(["📊 Chart", "📋 Table", "🧠 How we got this"])
+        t_chart, t_table, t_how = st.tabs(["📊 Chart", "📋 Table", "🧠 How it was calculated"])
         with t_chart:
             if kind == "kpi":
                 cols = st.columns(min(len(df.columns), 4))
