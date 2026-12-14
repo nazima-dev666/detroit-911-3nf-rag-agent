@@ -1,6 +1,6 @@
 # 911 Planner: AI assistant for Detroit 911 call data
 
-**Live app:** [open 911 Planner](https://detroit-911-3nf-rag-agent-nsqjbay6jugxhwror55v6y.streamlit.app/) (works in any browser, nothing to install).
+**Live app:** [open 911 Planner](https://detroit-911-3nf-rag-agent-edgfuwpftg4ilpb46f9hzk.streamlit.app/) (works in any browser, nothing to install).
 
 911 Planner answers questions about Detroit 911 calls in plain words: where help takes longest to arrive, which hours need extra shifts, which call types and addresses come up most. It shows a short answer, a chart, a table and the SQL it used, explained step by step.
 
