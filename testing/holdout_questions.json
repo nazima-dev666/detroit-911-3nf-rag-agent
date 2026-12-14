@@ -1,0 +1,47 @@
+[
+ {
+  "id": "h01",
+  "question": "How many robbery calls were there in April 2016?",
+  "sql": "SELECT COUNT(*) AS robbery_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE t.category = 'ROBBERY' AND s.call_date BETWEEN '2016-04-01' AND '2016-04-30';"
+ },
+ {
+  "id": "h02",
+  "question": "What percentage of calls happen at night, between 22:00 and 05:59?",
+  "sql": "SELECT ROUND(100 * SUM(s.call_hour >= 22 OR s.call_hour < 6) / COUNT(*), 1) AS pct_night_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id;"
+ },
+ {
+  "id": "h03",
+  "question": "Which precinct area had the most burglary calls?",
+  "sql": "SELECT l.precinct_sca, COUNT(*) AS burglary_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id WHERE t.category = 'BURGLARY' AND l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca ORDER BY burglary_calls DESC LIMIT 1;"
+ },
+ {
+  "id": "h04",
+  "question": "Is the average response time for priority 2 calls longer on weekends than on weekdays?",
+  "sql": "SELECT IF(DAYOFWEEK(s.call_date) IN (1, 7), 'weekend', 'weekday') AS day_type, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 20 AND 29 AND c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY day_type;"
+ },
+ {
+  "id": "h05",
+  "question": "How many calls ended with a ticket issued for traffic stops?",
+  "sql": "SELECT COUNT(*) AS tickets FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN call_dispositions d ON d.call_no = c.call_no WHERE t.category IN ('TS', 'T') AND d.disposition = 'TICKET ISSUED';"
+ },
+ {
+  "id": "h06",
+  "question": "Show the 5 units with the longest average travel time, counting only units with at least 200 dispatched calls.",
+  "sql": "SELECT u.unit_code, COUNT(*) AS calls, ROUND(AVG(m.travel_time), 1) AS avg_travel_min FROM call_dispositions d JOIN responding_units u ON u.unit_id = d.unit_id JOIN response_metrics m ON m.call_no = d.call_no WHERE m.travel_time > 0 GROUP BY u.unit_id, u.unit_code HAVING COUNT(*) >= 200 ORDER BY avg_travel_min DESC LIMIT 5;"
+ },
+ {
+  "id": "h07",
+  "question": "Show the top 5 responding units and the most common disposition for calls they handled.",
+  "sql": "WITH unit_calls AS (SELECT d.unit_id, COUNT(*) AS handled_calls FROM call_dispositions d WHERE d.unit_id IS NOT NULL GROUP BY d.unit_id ORDER BY handled_calls DESC LIMIT 5), ranked AS (SELECT d.unit_id, d.disposition, COUNT(*) AS n, ROW_NUMBER() OVER (PARTITION BY d.unit_id ORDER BY COUNT(*) DESC, d.disposition) AS rn FROM call_dispositions d JOIN unit_calls uc ON uc.unit_id = d.unit_id WHERE d.disposition IS NOT NULL GROUP BY d.unit_id, d.disposition) SELECT u.unit_code, uc.handled_calls, r.disposition AS most_common_disposition, r.n AS disposition_calls FROM unit_calls uc JOIN responding_units u ON u.unit_id = uc.unit_id JOIN ranked r ON r.unit_id = uc.unit_id AND r.rn = 1 ORDER BY uc.handled_calls DESC"
+ },
+ {
+  "id": "h08",
+  "question": "Сколько звонков приоритета 1 было в каждом месяце?",
+  "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS priority1_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE c.priority BETWEEN 10 AND 19 GROUP BY month ORDER BY month"
+ },
+ {
+  "id": "h09",
+  "question": "Which 5 addresses had the most priority 1 calls from citizens?",
+  "sql": "SELECT a.incident_address, COUNT(*) AS priority1_calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 GROUP BY a.address_id, a.incident_address ORDER BY priority1_calls DESC LIMIT 5"
+ }
+]

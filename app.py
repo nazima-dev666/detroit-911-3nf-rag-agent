@@ -1,173 +1,235 @@
+"""911 Planner: a web app that helps Detroit 911 management plan staff and cars.
+Run: streamlit run app.py
+"""
+import html
+import json
 import re
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
-import chromadb
-from sqlalchemy import create_engine, text
-from google import genai
-from google.genai import types
 
-st.set_page_config(page_title="Detroit 911 AI SQL Assistant", page_icon="🚓", layout="wide")
+import agent
+from charts import make_chart
+from explain import col_label, fmt
 
-DB_USER = "root"
-DB_PASSWORD = "YOUR_MYSQL_PASSWORD"
-DB_HOST = "localhost"
-DB_PORT = "3306"
-DB_NAME = "detroit_911_db"
+BASE = Path(__file__).resolve().parent
+st.set_page_config(page_title="911 Planner", page_icon="🚨", layout="wide")
 
-GEMINI_API_KEY = "GEMINI_API_KEYы"
-MODEL_ID = "gemini-3.5-flash-lite"
+# ------------------------------------------------------------------ style
+st.markdown("""
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+html, body, [class*="css"], .stMarkdown, button, input, textarea { font-family: 'Inter', 'Segoe UI', sans-serif !important; }
+#MainMenu, footer, [data-testid="stToolbar"] { visibility: hidden; }
+header[data-testid="stHeader"] { background: transparent; height: 0; }
+.block-container { padding-top: 2.2rem; max-width: 1200px; }
+.hero { background: linear-gradient(120deg, #0b1f3a 0%, #13396b 55%, #1b64be 100%);
+        border-radius: 22px; padding: 30px 34px; color: #fff; position: relative; overflow: hidden;
+        box-shadow: 0 12px 30px rgba(15, 40, 80, .18); margin-bottom: 18px; }
+.hero:after { content: ""; position: absolute; right: -60px; top: -60px; width: 260px; height: 260px;
+        border-radius: 50%; background: radial-gradient(circle, rgba(236,70,71,.55), rgba(236,70,71,0) 70%); }
+.hero h1 { font-size: 2.05rem; font-weight: 800; margin: 6px 0 6px; color: #fff; letter-spacing: -.02em; }
+.hero p { font-size: 1.02rem; opacity: .88; margin: 0; max-width: 760px; }
+.badge { display: inline-block; font-size: .74rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+        background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); padding: 4px 10px; border-radius: 999px; }
+.kpi { background: #fff; border-radius: 16px; padding: 16px 18px; border: 1px solid #e9edf3;
+       box-shadow: 0 2px 8px rgba(15,40,80,.05); height: 100%; }
+.kpi .l { color: #666; font-size: .82rem; font-weight: 500; }
+.kpi .v { font-size: 1.65rem; font-weight: 800; color: #0b1f3a; margin-top: 2px; letter-spacing: -.02em; }
+.kpi .s { color: #8a94a6; font-size: .78rem; margin-top: 2px; }
+.answer { background: #fff; border-left: 5px solid #257de0; border-radius: 14px; padding: 16px 20px;
+          font-size: 1.06rem; line-height: 1.55; box-shadow: 0 2px 10px rgba(15,40,80,.06); margin: 4px 0 12px; }
+.answer.err { border-left-color: #ec4647; }
+.qbubble { font-weight: 700; font-size: 1.08rem; color: #0b1f3a; }
+.meta { color: #8a94a6; font-size: .8rem; }
+.explain { background: #f3f7fd; border-radius: 12px; padding: 14px 18px; line-height: 1.7; }
+.pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; margin: 2px 0; }
+.ok { background: #e3f6ec; color: #0a7a2a; } .warn { background: #fff4dc; color: #8a5a00; } .bad { background: #fde8e8; color: #b42318; }
+section[data-testid="stSidebar"] { background: #0b1f3a; }
+section[data-testid="stSidebar"] * { color: #e8eef7; }
+section[data-testid="stSidebar"] .pill.ok { color: #0a7a2a; } section[data-testid="stSidebar"] .pill.warn { color: #8a5a00; }
+section[data-testid="stSidebar"] .pill.bad { color: #b42318; }
+section[data-testid="stSidebar"] [data-testid="stExpander"] summary { background: transparent !important; }
+section[data-testid="stSidebar"] [data-testid="stExpander"] summary:hover p { color: #84b9f3; }
+section[data-testid="stSidebar"] .stButton button { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+        color: #e8eef7; text-align: left; justify-content: flex-start; font-size: .86rem; border-radius: 10px; width: 100%; }
+section[data-testid="stSidebar"] .stButton button:hover { background: rgba(37,125,224,.35); border-color: #257de0; }
+section[data-testid="stSidebar"] [data-testid="stExpander"] { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; }
+.stTabs [data-baseweb="tab"] { font-weight: 600; }
+div[data-testid="stChatInput"] textarea { font-size: 1rem; }
+.st-key-chips .stButton button { border-radius: 999px; border: 1px solid #d5deea; background: #fff; font-size: .9rem; }
+.st-key-chips .stButton button:hover { border-color: #257de0; color: #257de0; }
+</style>
+""", unsafe_allow_html=True)
 
-@st.cache_resource
-def init_connections():
-    engine = create_engine(f"mysql+mysqlconnector://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}")
-    client = genai.Client(api_key=GEMINI_API_KEY)
-    chroma_client = chromadb.PersistentClient(path="./chroma_detroit_911_rag")
-    collection = chroma_client.get_or_create_collection(name="detroit_911_schema_rag")
-    return engine, client, collection
 
-engine, client, collection = init_connections()
+def md_html(text: str) -> str:
+    """Safely turns **bold** and line breaks into HTML."""
+    t = html.escape(text or "")
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    return t.replace("\n", "<br>")
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
 
-def retrieve_context(question, n_results=4):
-    results = collection.query(query_texts=[question], n_results=n_results)
-    return "\n\n".join(results["documents"][0])
+# ------------------------------------------------------------------ data
+EXAMPLES = json.load(open(BASE / "rag/app_questions.json", encoding="utf-8"))
+GROUPS = {"staff": "👮 Shifts and workload", "slow": "🚓 Where help is slowest",
+          "types": "📈 Call types and outcomes", "places": "📍 Repeat-call addresses", "units": "🚔 Units and agencies"}
+STARTERS = ["q04", "q01", "q05", "q09"]
 
-def is_safe_sql(sql_query):
-    cleaned = sql_query.strip().upper()
-    if not (cleaned.startswith("SELECT") or cleaned.startswith("CALL")):
-        return False
-    forbidden = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE", "CREATE", "GRANT"]
-    return not any(re.search(rf"\b{word}\b", cleaned) for word in forbidden)
 
-def generate_sql(question, context):
-    prompt = f"""You are a MySQL expert working with the Detroit 911 Calls database.
-Use ONLY the schema and domain values provided below to write a valid MySQL query answering the user's question.
-Rules:
-- Return ONLY raw SQL without markdown formatting, code fences, or explanations.
-- Only use SELECT or CALL statements.
-- Always add LIMIT 20 if the query does not use aggregation (COUNT, AVG, SUM, GROUP BY).
+@st.cache_data(ttl=3600, show_spinner=False)
+def overview():
+    q = {
+        "total": "SELECT COUNT(*) FROM emergency_calls",
+        "p1": """SELECT ROUND(AVG(m.tot_response_time),1) FROM emergency_calls c JOIN response_metrics m ON m.call_no=c.call_no
+                 WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated=0 AND m.tot_response_time>0""",
+        "peak": """SELECT s.call_hour FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id=c.shift_id
+                   GROUP BY s.call_hour ORDER BY COUNT(*) DESC LIMIT 1""",
+        "night": """SELECT ROUND(100*SUM(s.call_hour>=22 OR s.call_hour<6)/COUNT(*),1) FROM emergency_calls c
+                    JOIN dispatch_shifts s ON s.shift_id=c.shift_id""",
+    }
+    return {k: agent.run_sql(v).iloc[0, 0] for k, v in q.items()}
 
-Database Context:
-{context}
 
-User Question: {question}
-SQL Query:"""
+@st.cache_data(ttl=60, show_spinner=False)
+def status():
+    return agent.db_status()
 
-    response = client.models.generate_content(
-        model=MODEL_ID,
-        contents=prompt,
-        config=types.GenerateContentConfig(temperature=0.0)
-    )
-    sql = response.text.strip()
-    return re.sub(r"^```sql\s*|\s*```$", "", sql, flags=re.IGNORECASE).strip()
 
+# ------------------------------------------------------------------ state
+if "history" not in st.session_state:
+    st.session_state.history = []
+if "pending" not in st.session_state:
+    st.session_state.pending = None
+
+
+def ask_later(q: str):
+    st.session_state.pending = q
+
+
+# ------------------------------------------------------------------ sidebar
+db_ok, db_msg = status()
 with st.sidebar:
-    st.title("Detroit 911 Analytics")
-    st.caption("Normalized MySQL (3NF) + Chroma RAG + Gemini")
-    st.metric("Total Emergency Calls", "466,101")
-    st.metric("Normalized Tables", "7 (3NF)")
+    st.markdown("## 🚨 911 Planner")
+    st.caption("AI assistant for Detroit 911 management and analysts")
+    st.markdown(f'<span class="pill {"ok" if db_ok else "bad"}">{("● MySQL: " if agent.DB_BACKEND == "mysql" else "● Database: ") + db_msg if db_ok else "● Database not connected"}</span>',
+                unsafe_allow_html=True)
+    if agent.GEMINI_KEY:
+        st.markdown(f'<span class="pill ok">● Gemini: {html.escape(agent.GEMINI_MODEL)}</span>', unsafe_allow_html=True)
+    else:
+        st.markdown('<span class="pill warn">● Offline mode (no Gemini)</span>', unsafe_allow_html=True)
+    st.markdown("#### Ready questions")
+    for g, title in GROUPS.items():
+        with st.expander(title, expanded=(g == "staff")):
+            for ex in [e for e in EXAMPLES if e["group"] == g]:
+                st.button(ex["question"], key="sb_" + ex["id"], on_click=ask_later, args=(ex["question"],))
     st.divider()
-    st.subheader("Sample Questions")
-    samples = [
-        "Top 5 categories with longest average total response time at night",
-        "Count of calls by shift period and weekend vs weekday",
-        "Top 5 responding units by number of handled calls",
-        "Top 5 street addresses with the most priority 1 calls"
-    ]
-    selected_sample = None
-    for s in samples:
-        if st.button(s, use_container_width=True):
-            selected_sample = s
-
-    st.divider()
-    if st.button("Clear Chat History", use_container_width=True):
-        st.session_state.messages = []
+    if st.button("🧹 Clear history", key="clear"):
+        st.session_state.history = []
         st.rerun()
 
-st.title("🚓 Detroit 911 Text-to-SQL AI Agent")
-st.write("Ask analytical questions in natural language (English or Russian) to query the MySQL database.")
+# ------------------------------------------------------------------ header
+st.markdown("""
+<div class="hero">
+  <span class="badge">AI · SQL · RAG — Detroit, Jan–Jun 2016</span>
+  <h1>911 Planner</h1>
+  <p>Ask in plain words: where help takes longest to arrive, which hours need extra shifts,
+  which call types are growing. The agent writes the SQL, gets the data and shows the answer, a table and a chart.</p>
+</div>""", unsafe_allow_html=True)
 
-for idx, msg in enumerate(st.session_state.messages):
-    with st.chat_message(msg["role"]):
-        if msg["role"] == "user":
-            st.write(msg["content"])
-        else:
-            if msg.get("error"):
-                st.error(msg["error"])
+if not db_ok:
+    if agent.DB_BACKEND == "mysql":
+        st.error(f"Could not connect to MySQL. Check the .env file (MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE) and that the MySQL service is running.\n\n{db_msg}")
+    else:
+        st.error(f"Could not open the database file data/detroit_911.duckdb.xz.\n\n{db_msg}")
+    st.stop()
+
+try:
+    ov = overview()
+    cards = [
+        ("Total calls", fmt(int(ov["total"])), "January – June 2016"),
+        ("Urgent call response", f"{ov['p1']} min", "priority 1, average"),
+        ("Peak hour", f"{int(ov['peak'])}:00", "most calls"),
+        ("Night calls", f"{ov['night']}%", "22:00 to 06:00"),
+    ]
+    for col, (l, v, s) in zip(st.columns(4), cards):
+        col.markdown(f'<div class="kpi"><div class="l">{l}</div><div class="v">{v}</div><div class="s">{s}</div></div>',
+                     unsafe_allow_html=True)
+except Exception as e:
+    st.warning(f"Could not compute the overview: {e}")
+
+st.write("")
+
+
+# ------------------------------------------------------------------ one answer
+def render(a: agent.Answer, idx: int):
+    with st.chat_message("user", avatar="🧑‍💼"):
+        st.markdown(f'<div class="qbubble">{html.escape(a.question)}</div>', unsafe_allow_html=True)
+    with st.chat_message("assistant", avatar="🚨"):
+        if a.error and a.df is None:
+            st.markdown(f'<div class="answer err">😕 {md_html(a.error)}</div>', unsafe_allow_html=True)
+            if a.sql:
+                with st.expander("Query that failed"):
+                    st.code(a.sql, language="sql")
+            return
+        if getattr(a, "note", ""):
+            st.caption("ℹ️ " + a.note)
+        st.markdown(f'<div class="answer">{md_html(a.summary)}</div>', unsafe_allow_html=True)
+        df = a.df
+        kind, fig = make_chart(df, a.sql)
+        t_chart, t_table, t_how = st.tabs(["📊 Chart", "📋 Table", "🧠 How we got this"])
+        with t_chart:
+            if kind == "kpi":
+                cols = st.columns(min(len(df.columns), 4))
+                for c, col in zip(df.columns, cols):
+                    col.markdown(f'<div class="kpi"><div class="l">{col_label(c)}</div><div class="v">{fmt(df[c].iloc[0].item())}</div></div>',
+                                 unsafe_allow_html=True)
+            elif fig is not None:
+                st.plotly_chart(fig, width="stretch", key=f"fig_{idx}",
+                                config={"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]})
             else:
-                st.write(msg["summary"])
-                tab1, tab2, tab3 = st.tabs(["📊 Data & Chart", "💻 SQL Query", "🧠 RAG Context"])
+                st.info("No chart needed for this answer, see the table.")
+        with t_table:
+            show = df.rename(columns={c: col_label(c) for c in df.columns})
+            st.dataframe(show, width="stretch", hide_index=True)
+            st.download_button("⬇️ Download CSV", df.to_csv(index=False).encode("utf-8-sig"),
+                               file_name="answer_911.csv", mime="text/csv", key=f"dl_{idx}")
+        with t_how:
+            st.markdown("**What the query does, in plain words**")
+            st.markdown(f'<div class="explain">{md_html(a.explanation)}</div>', unsafe_allow_html=True)
+            st.markdown("**SQL written by the agent**")
+            st.code(a.sql, language="sql")
+            mode = "Gemini + RAG" if a.mode == "gemini" else "offline mode: verified example from the knowledge base"
+            n_schema = len([c for c in a.context_ids if not re.match(r"^q\d+$", c)])
+            ex_ids = [c for c in a.context_ids if re.match(r"^q\d+$", c)]
+            st.markdown(f'<div class="meta">Mode: {mode} · rows: {len(df)} · time: {a.seconds:.1f} s · '
+                        f'from Chroma: {n_schema} schema notes and examples {", ".join(ex_ids)}</div>',
+                        unsafe_allow_html=True)
 
-                with tab1:
-                    df = msg["df"]
-                    col1, col2 = st.columns([1.2, 1])
-                    with col1:
-                        st.dataframe(df, use_container_width=True)
-                        csv = df.to_csv(index=False).encode("utf-8")
-                        st.download_button(
-                            "📥 Download CSV",
-                            data=csv,
-                            file_name=f"detroit_911_result_{idx}.csv",
-                            mime="text/csv",
-                            key=f"dl_{idx}"
-                        )
-                    num_cols = df.select_dtypes(include="number").columns.tolist()
-                    cat_cols = df.select_dtypes(exclude="number").columns.tolist()
-                    if len(df) > 1 and len(num_cols) >= 1 and len(cat_cols) >= 1:
-                        with col2:
-                            chart_df = df.set_index(cat_cols[0])[num_cols[0]]
-                            st.bar_chart(chart_df)
 
-                with tab2:
-                    st.code(msg["sql"], language="sql")
+# ------------------------------------------------------------------ feed
+typed = st.chat_input("Ask, for example: which hours have the most calls?")
+if typed:
+    st.session_state.pending = typed
+if not st.session_state.history and not st.session_state.pending:
+    st.markdown("##### Where to start")
+    cols = st.container(key="chips").columns(2)
+    by_id = {e["id"]: e for e in EXAMPLES}
+    for i, qid in enumerate(STARTERS):
+        cols[i % 2].button("💬 " + by_id[qid]["question"], key="st_" + qid, on_click=ask_later,
+                           args=(by_id[qid]["question"],), width="stretch")
 
-                with tab3:
-                    st.text(msg["context"])
+for i, a in enumerate(st.session_state.history):
+    render(a, i)
 
-user_query = st.chat_input("Ask a question about Detroit 911 calls...")
-question = selected_sample or user_query
-
-if question:
-    st.session_state.messages.append({"role": "user", "content": question})
-    with st.chat_message("user"):
-        st.write(question)
-
-    with st.chat_message("assistant"):
-        with st.spinner("Searching schema in ChromaDB & generating SQL..."):
-            context = retrieve_context(question)
-            sql_query = generate_sql(question, context)
-
-        if not is_safe_sql(sql_query):
-            err_msg = "Security Alert: Destructive or unauthorized SQL statement blocked."
-            st.error(err_msg)
-            st.session_state.messages.append({"role": "assistant", "error": err_msg})
-        else:
-            try:
-                with engine.connect() as conn:
-                    df_result = pd.read_sql(text(sql_query), conn)
-
-                summary_prompt = f"""Based on the user's question and SQL result below, write a clear 2-3 sentence summary in the same language as the user's question.
-Question: {question}
-Result Data:
-{df_result.head(10).to_string(index=False)}"""
-                summary = client.models.generate_content(
-                    model=MODEL_ID,
-                    contents=summary_prompt,
-                    config=types.GenerateContentConfig(temperature=0.2)
-                )
-
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "summary": summary.text.strip(),
-                    "df": df_result,
-                    "sql": sql_query,
-                    "context": context
-                })
-                st.rerun()
-
-            except Exception as e:
-                err_msg = f"SQL Execution Error: {e}"
-                st.error(err_msg)
-                st.session_state.messages.append({"role": "assistant", "error": err_msg})
+q = st.session_state.pending
+if q:
+    st.session_state.pending = None
+    with st.spinner("Finding similar examples, writing SQL and counting…"):
+        try:
+            ans = agent.ask(q)
+        except Exception as e:          # never show a red traceback to the jury
+            ans = agent.Answer(question=q, error=agent.friendly(e))
+    st.session_state.history.append(ans)
+    render(ans, len(st.session_state.history) - 1)

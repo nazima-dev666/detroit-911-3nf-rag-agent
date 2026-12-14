@@ -1,0 +1,20 @@
+# secrets
+.env
+
+# data (download it yourself, see README) and the unzipped dump
+*.csv
+sql/detroit_911_db_dump.sql
+
+# local files, rebuilt by notebook 02
+chroma_detroit_911_rag/
+backup_originals/
+notes/
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+.DS_Store
+
+# unpacked DuckDB copy (the packed data/detroit_911.duckdb.xz IS in the repo)
+*.duckdb
+*.duckdb.wal
+.streamlit/secrets.toml

@@ -1,6 +1,15 @@
-pandas
+# web app (also used by Streamlit Cloud)
+streamlit==1.68.0
+pandas==3.1.2
+numpy==2.5.5
+plotly==7.2.0
+chromadb==1.5.9
+google-genai==3.9.0
+duckdb==2.0.1
+sqlglot==30.40.0
+pymysql==1.2.4
+python-dotenv==1.2.4
+tabulate==0.10.0
+# notebooks (local run)
 sqlalchemy
 mysql-connector-python
-chromadb
-google-genai
-streamlit
