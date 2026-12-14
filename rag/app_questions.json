@@ -1,0 +1,77 @@
+[
+ {
+  "id": "q01",
+  "group": "slow",
+  "question": "Which 10 police precincts (scout car areas) have the slowest average response time for priority 1 emergencies?"
+ },
+ {
+  "id": "q02",
+  "group": "slow",
+  "question": "What is the average intake, dispatch, travel and total response time for each priority level?"
+ },
+ {
+  "id": "q03",
+  "group": "slow",
+  "question": "How many priority 1 calls took longer than 30 minutes to get a response, by month?"
+ },
+ {
+  "id": "q15",
+  "group": "slow",
+  "question": "What is the average total response time for burglary calls in March 2016?"
+ },
+ {
+  "id": "q04",
+  "group": "staff",
+  "question": "How many 911 calls are received in each hour of the day?"
+ },
+ {
+  "id": "q05",
+  "group": "staff",
+  "question": "Which day of the week has the most calls that were not initiated by officers?"
+ },
+ {
+  "id": "q06",
+  "group": "staff",
+  "question": "What are the 5 busiest date-hour slots in the dataset?"
+ },
+ {
+  "id": "q07",
+  "group": "staff",
+  "question": "How does the number of assault calls change by hour of the day?"
+ },
+ {
+  "id": "q09",
+  "group": "types",
+  "question": "What are the 10 most common call categories and what share of all calls does each have?"
+ },
+ {
+  "id": "q08",
+  "group": "types",
+  "question": "Which call categories most often end with 'NO PROBLEM FOUND'?"
+ },
+ {
+  "id": "q10",
+  "group": "types",
+  "question": "How many calls ended in an arrest for each call category?"
+ },
+ {
+  "id": "q11",
+  "group": "places",
+  "question": "Which 10 addresses generated the most 911 calls?"
+ },
+ {
+  "id": "q12",
+  "group": "places",
+  "question": "Which addresses had the most family trouble calls?"
+ },
+ {
+  "id": "q13",
+  "group": "units",
+  "question": "Which 10 responding units handled the most calls and how long did they spend on scene on average?"
+ },
+ {
+  "id": "q14",
+  "group": "units",
+  "question": "How many calls did each agency handle and what share were officer-initiated?"
+ }
+]
