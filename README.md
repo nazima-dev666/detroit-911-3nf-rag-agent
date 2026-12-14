@@ -1,12 +1,10 @@
 # Detroit 911 Calls: 3NF database + Text-to-SQL agent
 
-Final project for our Database course, by **Aike** and **Nazima**.
+The Detroit 911 Calls for Service dataset (January to June 2016, 466,260 rows), cleaned and loaded into MySQL as a database in third normal form with primary keys, foreign keys and indexes. On top of it there are views and stored procedures for four business problems, and an agent that answers questions about the data in plain words: Chroma finds the tables, columns and example queries that fit the question, Gemini writes the SQL, and MySQL runs it.
 
-We took the Detroit 911 Calls for Service dataset (January to June 2016, 466,260 rows), cleaned it, and loaded it into MySQL as a database in third normal form with primary keys, foreign keys and indexes. On top of it we wrote views and stored procedures for four business problems, and then built an agent that answers questions about the data in plain English (or Russian): Chroma finds the tables, columns and example queries that fit the question, Gemini writes the SQL, and MySQL runs it.
+**911 Planner** is a web app for people who plan shifts and patrol cars in the 911 service.
 
-We also made a small web app, **911 Planner**, for people who plan shifts and patrol cars in the 911 service.
-
-**Live app:** `https://<your-app>.streamlit.app` (Streamlit Community Cloud, works in any browser, nothing to install).
+**Live app:** [detroit-911-3nf-rag-agent.streamlit.app](https://detroit-911-3nf-rag-agent-nsqjbay6jugxhwror55v6y.streamlit.app/) (Streamlit Community Cloud, works in any browser, nothing to install).
 
 The online version runs the same agent (Chroma + Gemini) on a read-only copy of our MySQL database packed into `data/detroit_911.duckdb.xz` (14 MB, same 8 tables, keys and views). The agent still writes MySQL; `sqlglot` translates it to DuckDB before it runs. All 24 test queries give the same results on both. Locally, with a MySQL password in `.env`, the app uses MySQL as before.
 
