@@ -124,10 +124,18 @@ def duck():
             with lzma.open(DUCKDB_XZ) as src, open(tmp, "wb") as dst:
                 shutil.copyfileobj(src, dst, 16 * 1024 * 1024)
             tmp.replace(DUCKDB_FILE)
-        con = duckdb.connect(str(DUCKDB_FILE), read_only=True)
         # No reading or writing of files or URLs, and nobody can change this setting later.
-        for stmt in ("SET enable_external_access = false", "SET lock_configuration = true"):
-            con.execute(stmt).fetchall()
+        # The settings are given when the database is opened. DuckDB keeps one open database per file
+        # in a process, so after Streamlit reloads this module, connect() returns the already locked one:
+        # then we only check that file access is really off.
+        cfg = {"enable_external_access": False, "lock_configuration": True}
+        try:
+            con = duckdb.connect(str(DUCKDB_FILE), read_only=True, config=cfg)
+        except Exception:
+            con = duckdb.connect(str(DUCKDB_FILE), read_only=True)
+        if str(con.execute("SELECT current_setting('enable_external_access')").fetchall()[0][0]).lower() not in ("false", "0"):
+            for stmt in ("SET enable_external_access = false", "SET lock_configuration = true"):
+                con.execute(stmt).fetchall()
         _duck = con
         return con
 
