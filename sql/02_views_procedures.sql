@@ -2,7 +2,7 @@
 -- Run after 01_schema.sql and after the data is loaded (notebook 01).
 USE detroit_911_db;
 
--- General reporting view (kept from the team's original model, adapted to the 3NF schema):
+-- General reporting view (adapted to the 3NF schema):
 -- one denormalized row per call with place, time, type, outcome and timings.
 CREATE OR REPLACE VIEW vw_call_summary AS
 SELECT c.call_no,
@@ -134,7 +134,7 @@ BEGIN
     LIMIT 20;
 END //
 
--- Kept from the team's original model: calls and response times of one category by shift period,
+-- Calls and response times of one category by shift period,
 -- e.g. CALL sp_get_category_performance('ASSAULT');
 CREATE PROCEDURE sp_get_category_performance(IN p_category VARCHAR(100))
 BEGIN

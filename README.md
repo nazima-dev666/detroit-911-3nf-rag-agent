@@ -1,12 +1,13 @@
-# Detroit 911 Calls: 3NF database + Text-to-SQL agent
+# 911 Planner: AI assistant for Detroit 911 call data
 
-The Detroit 911 Calls for Service dataset (January to June 2016, 466,260 rows), cleaned and loaded into MySQL as a database in third normal form with primary keys, foreign keys and indexes. On top of it there are views and stored procedures for four business problems, and an agent that answers questions about the data in plain words: Chroma finds the tables, columns and example queries that fit the question, Gemini writes the SQL, and MySQL runs it.
+**Live app:** [open 911 Planner](https://detroit-911-3nf-rag-agent-nsqjbay6jugxhwror55v6y.streamlit.app/) (works in any browser, nothing to install).
 
-**911 Planner** is a web app for people who plan shifts and patrol cars in the 911 service.
+911 Planner answers questions about Detroit 911 calls in plain words: where help takes longest to arrive, which hours need extra shifts, which call types and addresses come up most. It shows a short answer, a chart, a table and the SQL it used, explained step by step.
 
-**Live app:** [detroit-911-3nf-rag-agent.streamlit.app](https://detroit-911-3nf-rag-agent-nsqjbay6jugxhwror55v6y.streamlit.app/) (Streamlit Community Cloud, works in any browser, nothing to install).
-
-The online version runs the same agent (Chroma + Gemini) on a read-only copy of our MySQL database packed into `data/detroit_911.duckdb.xz` (14 MB, same 8 tables, keys and views). The agent still writes MySQL; `sqlglot` translates it to DuckDB before it runs. All 24 test queries give the same results on both. Locally, with a MySQL password in `.env`, the app uses MySQL as before.
+Under the hood:
+- **Data:** Detroit 911 Calls for Service, January to June 2016 (466,101 calls after cleaning), stored in MySQL as a 3NF database with primary keys, foreign keys, indexes, views and stored procedures.
+- **Agent:** Chroma finds the tables, columns and example queries that fit the question, Gemini writes one read-only SQL query, the database runs it.
+- **Online version:** the same agent runs on a read-only copy of the database packed into `data/detroit_911.duckdb.xz` (14 MB, same 8 tables, keys and views). The agent still writes MySQL; `sqlglot` translates it to DuckDB. All 24 test queries give the same results on both. Locally, with a MySQL password in `.env`, the app uses MySQL.
 
 ## Screenshots
 
@@ -33,7 +34,6 @@ The agent answers with a short summary, a chart, a table and the SQL it used:
 | `rag_agent.py` | The agent used in notebook 02 |
 | `app.py` | 911 Planner web app (Streamlit) |
 | `agent.py`, `charts.py`, `explain.py` | The app's agent (Chroma + Gemini + MySQL), automatic chart choice, SQL explanation |
-| `app_simple.py` | Our first simple Streamlit chat, kept for reference |
 | `sql/01_schema.sql` | Database, 8 tables, primary keys, foreign keys, unique keys and indexes |
 | `sql/02_views_procedures.sql` | 5 views and 5 stored procedures |
 | `sql/03_readonly_user.sql` | Optional read-only MySQL user for the agent |
@@ -41,15 +41,16 @@ The agent answers with a short summary, a chart, a table and the SQL it used:
 | `data/detroit_911.duckdb.xz` | Read-only copy of the database for the online app (built by `sql/make_duckdb.py`, views in `sql/04_duckdb_views.sql`) |
 | `rag/` | Table and column descriptions and 15 question/SQL examples for Chroma, ready questions for the app |
 | `testing/` | 9 hold-out questions with gold SQL and the expected answers for all 24 test questions |
-| `docs/` | ER diagram, business problems, ER audit, technical report, reflection, screenshots |
+| `docs/` | ER diagram, business problems, ER audit (why the schema is 3NF), screenshots |
+| `EER-Diagram.mwb` | ER model for MySQL Workbench |
 
 ## Data
 
 Source: Detroit 911 Calls for Service from Kaggle, originally published on the City of Detroit Open Data portal ([911 Calls For Service](https://detroitdata.org/dataset/911-calls-for-service-deprecated)). The CSV file `dpd_911_calls_for_service.csv` is 85 MB, so it is not in the repository. Download it and put it next to the notebooks.
 
-What we cleaned (notebook 01):
+What was cleaned (notebook 01):
 
-| Problem | Rows | What we did |
+| Problem | Rows | Fix |
 |---|---|---|
 | Exact duplicate rows | 40 | removed |
 | Same `callno`, different data | 119 | kept the first one |
@@ -135,13 +136,9 @@ The agent runs only one read-only statement. It must start with `SELECT`, `WITH`
 
 ## Testing
 
-`evaluate()` in notebook 02 runs 24 questions through the agent and compares its result with our gold SQL: the 15 examples from Chroma and 9 hold-out questions the agent never saw (including a CTE question, a question in Russian and the priority 1 question that failed in our first version). The results are in [docs/technical_report.md](docs/technical_report.md).
+`evaluate()` in notebook 02 runs 24 questions through the agent and compares its result with the gold SQL: the 15 examples from Chroma and 9 hold-out questions the agent never saw (including a CTE question, a question in Russian and a priority 1 question). Gold answers are in [testing/expected_results.md](testing/expected_results.md).
 
 ## Secrets
 
 The MySQL password and the Gemini key are kept only in `.env` (locally) or in Streamlit **Secrets** (online). `.env` and `.streamlit/secrets.toml` are in `.gitignore`, so they are never uploaded.
 
-## Authors
-
-- **Aike**: 3NF schema design, ER diagram and ER audit, business problems, RAG schema descriptions and question/SQL examples, agent testing, documentation
-- **Nazima**: data cleaning and loading, views and stored procedures, RAG index and agent, web app

@@ -1,5 +1,5 @@
 -- Detroit 911 Calls for Service: recommended 3NF schema (MySQL 8)
--- Based on the team's ER model in er.mwb, with the audit fixes applied
+-- Based on the ER model in EER-Diagram.mwb, with the audit fixes applied
 -- (see audit/ER_audit.md). Every table except call_types has >= 1,000 real rows.
 
 DROP DATABASE IF EXISTS detroit_911_db;

@@ -70,7 +70,7 @@ DB = dict(
     database=_env("MYSQL_DATABASE", "DB_NAME", default="detroit_911_db"),
 )
 # Where the data lives:
-#   "mysql"  - our MySQL server (local run, settings in .env)
+#   "mysql"  - a MySQL server (local run, settings in .env)
 #   "duckdb" - a read-only copy of the same database packed in data/detroit_911.duckdb.xz
 #              (online version on Streamlit Cloud: no database server is needed)
 # Default: MySQL if a MySQL password is set, otherwise the DuckDB copy.

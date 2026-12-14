@@ -1,6 +1,6 @@
 # ER model and 3NF audit (detroit_911_db)
 
-We checked the model on the real data after loading the cleaned CSV with `sql/01_schema.sql`.
+The model was checked on the real data after loading the cleaned CSV with `sql/01_schema.sql`.
 
 ## Row counts after cleaning
 
@@ -17,7 +17,7 @@ We checked the model on the real data after loading the cleaned CSV with `sql/01
 
 Seven tables have more than 1,000 rows, so the "at least 5 tables with 1,000+ rows" requirement is met without counting `call_types`.
 
-## Changes from our first model and why
+## Changes from the first model and why
 
 ### 1. `category` moved out of emergency_calls
 On the data, `call_code → category` holds for all 293 codes without exception. So category depends on call_code, not on the key call_no: a transitive dependency.
@@ -26,7 +26,7 @@ On the data, `call_code → category` holds for all 293 codes without exception.
 
 ### 2. Partial dependencies in dispatch_shifts
 The natural key is (call_date, call_hour). But `day_of_week` and `is_weekend` depend only on call_date, and `shift_period` only on call_hour. That breaks 2NF (and therefore 3NF).
-**Fix:** we removed these three columns and compute them in queries and views: `DAYNAME(call_date)`, `DAYOFWEEK(call_date) IN (1,7)`. Added `UNIQUE (call_date, call_hour)`.
+**Fix:** these three columns were removed and compute them in queries and views: `DAYNAME(call_date)`, `DAYOFWEEK(call_date) IN (1,7)`. Added `UNIQUE (call_date, call_hour)`.
 
 ### 3. Date and hour stored twice
 emergency_calls had both `call_datetime` and `shift_id`, and the shift is fully determined by call_datetime: a transitive dependency `call_no → call_datetime → shift_id`.
@@ -52,9 +52,9 @@ emergency_calls had both `call_datetime` and `shift_id`, and the shift is fully 
 
 The diagram (`EER-Diagram.mwb`, `docs/er_diagram.png`) is generated from the live database with Workbench → Database → Reverse Engineer, so it always matches the schema.
 
-## Data problems and how we handled them
+## Data problems and how they were handled
 
-| Problem | How many | What we did |
+| Problem | How many | Fix |
 |---|---|---|
 | Exact duplicate rows | 40 | removed |
 | Repeated callno with different data | 119 | kept the first record |

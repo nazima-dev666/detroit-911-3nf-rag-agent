@@ -178,7 +178,7 @@ def render(a: agent.Answer, idx: int):
         st.markdown(f'<div class="answer">{md_html(a.summary)}</div>', unsafe_allow_html=True)
         df = a.df
         kind, fig = make_chart(df, a.sql)
-        t_chart, t_table, t_how = st.tabs(["📊 Chart", "📋 Table", "🧠 How we got this"])
+        t_chart, t_table, t_how = st.tabs(["📊 Chart", "📋 Table", "🧠 How it was calculated"])
         with t_chart:
             if kind == "kpi":
                 cols = st.columns(min(len(df.columns), 4))
