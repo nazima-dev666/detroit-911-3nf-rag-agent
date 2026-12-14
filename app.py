@@ -115,7 +115,7 @@ with st.sidebar:
     st.caption("AI assistant for Detroit 911 management and analysts")
     st.markdown(f'<span class="pill {"ok" if db_ok else "bad"}">{("● MySQL: " if agent.DB_BACKEND == "mysql" else "● Database: ") + db_msg if db_ok else "● Database not connected"}</span>',
                 unsafe_allow_html=True)
-    if agent.GEMINI_KEY:
+    if agent.refresh_key():
         st.markdown(f'<span class="pill ok">● Gemini: {html.escape(agent.GEMINI_MODEL)}</span>', unsafe_allow_html=True)
     else:
         st.markdown('<span class="pill warn">● Offline mode (no Gemini)</span>', unsafe_allow_html=True)

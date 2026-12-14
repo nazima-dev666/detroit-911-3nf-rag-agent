@@ -24,20 +24,42 @@ from explain import explain_sql, quick_summary
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
 
+def _clean(v) -> str:
+    """Removes spaces and stray quotes: ' "AIza..." ' -> AIza..."""
+    return str(v).strip().strip('"').strip("'").strip()
+
+
 def _env(*names, default=""):
     """First non-empty value among several names: .env file, environment or Streamlit secrets."""
     for n in names:
         v = os.getenv(n)
-        if v:
-            return v.strip()
+        if v and _clean(v):
+            return _clean(v)
     try:                                   # on Streamlit Cloud the keys live in "Secrets"
         import streamlit as st
+        flat = {}
+        for k, v in st.secrets.items():    # top level and one section deep, e.g. [gemini] api_key = "..."
+            if hasattr(v, "items"):
+                for k2, v2 in v.items():
+                    flat.setdefault(k2.upper(), v2)
+                    flat.setdefault(f"{k}_{k2}".upper(), v2)
+            else:
+                flat[k.upper()] = v
         for n in names:
-            if n in st.secrets and str(st.secrets[n]).strip():
-                return str(st.secrets[n]).strip()
+            if _clean(flat.get(n.upper(), "")):
+                return _clean(flat[n.upper()])
     except Exception:
         pass
     return default
+
+
+def refresh_key() -> str:
+    """Reads the Gemini key again, so a key added in Streamlit Secrets works without a restart."""
+    global GEMINI_KEY, _client
+    key = _env("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY", "API_KEY")
+    if key != GEMINI_KEY:
+        GEMINI_KEY, _client = key, None
+    return GEMINI_KEY
 
 
 DB = dict(
@@ -56,7 +78,7 @@ DB_BACKEND = _env("DB_BACKEND", default="mysql" if DB["password"] else "duckdb")
 DUCKDB_XZ = BASE / "data" / "detroit_911.duckdb.xz"
 DUCKDB_FILE = Path(_env("DUCKDB_PATH", default=str(Path(tempfile.gettempdir()) / "detroit_911.duckdb")))
 
-GEMINI_KEY = _env("GEMINI_API_KEY", "GOOGLE_API_KEY")
+GEMINI_KEY = _env("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY", "API_KEY")
 GEMINI_MODEL = _env("GEMINI_MODEL", default="gemini-3.5-flash-lite")
 # If the main model is not available, try these in order.
 FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-flash-lite-latest",
@@ -378,6 +400,7 @@ def _use_example(a: Answer, ctx: dict, max_distance: float) -> bool:
 
 def ask(question: str) -> Answer:
     t0 = time.time()
+    refresh_key()
     a = Answer(question=question.strip())
     if not a.question:
         a.error = "Please type a question."
@@ -434,8 +457,9 @@ def ask(question: str) -> Answer:
     else:
         a.mode = "offline"
         if not _use_example(a, ctx, OFFLINE_MAX_DISTANCE) and not a.error:
-            a.error = ("Without a Gemini key only questions similar to the ready ones on the left can be answered. "
-                       "Add GEMINI_API_KEY to the settings to ask anything.")
+            a.error = ("The Gemini key is not set, so only questions close to the ready ones on the left can be answered. "
+                       "Owner of the app: Streamlit → Manage app → ⋮ → Settings → Secrets, add the line "
+                       "GEMINI_API_KEY = \"your key\" and press Save.")
 
     if a.df is not None:
         a.summary = a.summary or quick_summary(a.df)
