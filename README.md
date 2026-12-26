@@ -39,7 +39,7 @@ The agent answers with a short summary, a chart, a table and the SQL it used:
 | `sql/03_readonly_user.sql` | Optional read-only MySQL user for the agent |
 | `sql/detroit_911_db_dump.zip` | Full SQL dump (structure, data, views, procedures) |
 | `data/detroit_911.duckdb.xz` | Read-only copy of the database for the online app (built by `sql/make_duckdb.py`, views in `sql/04_duckdb_views.sql`) |
-| `rag/` | Table and column descriptions and 15 question/SQL examples for Chroma, ready questions for the app |
+| `rag/` | Table and column descriptions and 221 question/SQL examples for Chroma, ready questions for the app |
 | `testing/` | 9 hold-out questions with gold SQL and the expected answers for all 24 test questions |
 | `docs/` | ER diagram, business problems, ER audit (why the schema is 3NF), screenshots |
 | `EER-Diagram.mwb` | ER model for MySQL Workbench |
@@ -136,7 +136,7 @@ The agent runs only one read-only statement. It must start with `SELECT`, `WITH`
 
 ## Testing
 
-`evaluate()` in notebook 02 runs 24 questions through the agent and compares its result with the gold SQL: the 15 examples from Chroma and 9 hold-out questions the agent never saw (including a CTE question, a question in Russian and a priority 1 question). Gold answers are in [testing/expected_results.md](testing/expected_results.md).
+`evaluate()` in notebook 02 runs questions through the agent and compares its result with the gold SQL: the examples from Chroma and 9 hold-out questions the agent never saw (including a CTE question, a question in Russian and a priority 1 question). Gold answers are in [testing/expected_results.md](testing/expected_results.md).
 
 ## Secrets
 

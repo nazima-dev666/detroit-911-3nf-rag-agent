@@ -11,8 +11,8 @@ from explain import col_label
 
 # Colour-blind safe categorical palette (fixed order)
 PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
-MAIN = PALETTE[0]
-TEXT, MUTED, GRID = "#191919", "#666666", "#e9edf3"
+MAIN = "#1f4e79"          # one series: the dark blue of the interface
+TEXT, MUTED, GRID = "#1c2530", "#55606e", "#e3e6eb"
 
 TIME_COLS = re.compile(r"^(call_hour|hour|month|call_date|date|week|day)$", re.I)
 DIM_NUMERIC = re.compile(r"(_level|_id|_code|hour|_sca|year|^priority$)$", re.I)
@@ -22,10 +22,10 @@ DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
 def _style(fig: go.Figure, height: int = 420) -> go.Figure:
     fig.update_layout(
         template="plotly_white", height=height, margin=dict(l=10, r=20, t=30, b=10),
-        font=dict(family="Inter, Segoe UI, sans-serif", size=13, color=TEXT),
+        font=dict(family="IBM Plex Sans, Segoe UI, sans-serif", size=13, color=TEXT),
         hoverlabel=dict(bgcolor="white", font_size=13, bordercolor=GRID),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title_text=""),
-        plot_bgcolor="white", paper_bgcolor="white", barcornerradius=4, bargap=0.25, separators=". ",
+        plot_bgcolor="white", paper_bgcolor="white", barcornerradius=2, bargap=0.25, separators=". ",
     )
     fig.update_xaxes(showgrid=False, linecolor=GRID, tickfont_color=MUTED, title_font_color=MUTED)
     fig.update_yaxes(gridcolor=GRID, zeroline=False, tickfont_color=MUTED, title_font_color=MUTED)
@@ -85,14 +85,15 @@ def make_chart(df: pd.DataFrame, sql: str = ""):
     if tcol and len(df) >= 3 and len(dims) == 1:
         df = df.sort_values(tcol)
         fig = go.Figure()
+        colors = [MAIN] if len(ys) == 1 else PALETTE
         for i, y in enumerate(ys):
             fig.add_scatter(x=df[tcol], y=df[y], name=col_label(y), mode="lines+markers",
-                            line=dict(width=2.5, color=PALETTE[i], shape="linear"),
-                            marker=dict(size=8, color=PALETTE[i], line=dict(width=2, color="white")),
+                            line=dict(width=2.5, color=colors[i], shape="linear"),
+                            marker=dict(size=8, color=colors[i], line=dict(width=2, color="white")),
                             hovertemplate=f"{col_label(tcol)}: %{{x}}<br>{col_label(y)}: %{{y:,}}<extra></extra>")
         if len(ys) == 1:
             fig.add_scatter(x=df[tcol], y=df[ys[0]], fill="tozeroy", mode="none", showlegend=False,
-                            fillcolor="rgba(37,125,224,0.10)", hoverinfo="skip")
+                            fillcolor="rgba(31,78,121,0.08)", hoverinfo="skip")
             fig.update_layout(showlegend=False)
         fig.update_xaxes(title=col_label(tcol))
         if tcol.endswith("hour"):
@@ -136,3 +137,18 @@ def make_chart(df: pd.DataFrame, sql: str = ""):
         return "bar", _style(fig, int(min(h, 900)))
     fig.update_xaxes(type="category")
     return "bar", _style(fig)
+
+
+def calls_by_hour(df: pd.DataFrame) -> go.Figure:
+    """Start screen chart: 24 bars, the busiest hour is dark and labelled."""
+    top = df["calls"].idxmax()
+    fig = go.Figure(go.Bar(
+        x=df["call_hour"], y=df["calls"],
+        marker_color=[MAIN if i == top else "#a9bccf" for i in df.index],
+        text=[f"{v:,}" if i == top else "" for i, v in df["calls"].items()],
+        textposition="outside", constraintext="none", textangle=0, cliponaxis=False, textfont=dict(color=TEXT, size=13),
+        hovertemplate="%{x}:00<br>%{y:,} calls<extra></extra>"))
+    _style(fig, 300)
+    fig.update_layout(margin=dict(l=0, r=0, t=24, b=0), showlegend=False)
+    fig.update_xaxes(tickvals=list(range(0, 24, 3)), ticktext=[f"{h}:00" for h in range(0, 24, 3)])
+    return fig

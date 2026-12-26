@@ -73,5 +73,120 @@
   "id": "q14",
   "group": "units",
   "question": "How many calls did each agency handle and what share were officer-initiated?"
+ },
+ {
+  "id": "e054",
+  "group": "slow",
+  "question": "How does the average response time change by hour of the day?"
+ },
+ {
+  "id": "e057",
+  "group": "slow",
+  "question": "Which precinct areas have the fastest average response time for priority 1 calls?"
+ },
+ {
+  "id": "e022",
+  "group": "staff",
+  "question": "How many calls happen on weekends compared to weekdays, per day on average?"
+ },
+ {
+  "id": "e023",
+  "group": "staff",
+  "question": "How many calls are there in each shift: morning (6-13), afternoon (14-21) and night (22-5)?"
+ },
+ {
+  "id": "e106",
+  "group": "types",
+  "question": "What is the arrest rate for each call category?"
+ },
+ {
+  "id": "e104",
+  "group": "types",
+  "question": "How many false alarms were there, by type?"
+ },
+ {
+  "id": "e124",
+  "group": "places",
+  "question": "Which addresses had the most assault calls?"
+ },
+ {
+  "id": "e185",
+  "group": "places",
+  "question": "Which addresses called 911 more than 10 times in a single day?"
+ },
+ {
+  "id": "e142",
+  "group": "units",
+  "question": "Which units made the most arrests?"
+ },
+ {
+  "id": "e271",
+  "group": "units",
+  "question": "How many units worked in each precinct (units that handled calls there)?"
+ },
+ {
+  "id": "e210",
+  "group": "violent",
+  "question": "How many violent calls (assault, robbery, rape, shootings) were there per month?"
+ },
+ {
+  "id": "e212",
+  "group": "violent",
+  "question": "At what hours do shootings happen most often?"
+ },
+ {
+  "id": "e220",
+  "group": "violent",
+  "question": "How many family trouble calls were there each month?"
+ },
+ {
+  "id": "e224",
+  "group": "violent",
+  "question": "How many addresses had 10 or more family trouble calls?"
+ },
+ {
+  "id": "e230",
+  "group": "traffic",
+  "question": "How many car accidents were there each month?"
+ },
+ {
+  "id": "e231",
+  "group": "traffic",
+  "question": "At what hours do car accidents happen most?"
+ },
+ {
+  "id": "e234",
+  "group": "traffic",
+  "question": "What share of traffic stops ended with a ticket?"
+ },
+ {
+  "id": "e270",
+  "group": "precincts",
+  "question": "Compare all precincts: calls, priority 1 calls and average response time."
+ },
+ {
+  "id": "e272",
+  "group": "precincts",
+  "question": "Which precinct has the longest average dispatch waiting time for citizen calls?"
+ },
+ {
+  "id": "e120",
+  "group": "precincts",
+  "question": "Which precinct areas get the most calls?"
+ },
+ {
+  "id": "e014",
+  "group": "trends",
+  "question": "How did the number of calls change from month to month, in percent?"
+ },
+ {
+  "id": "e069",
+  "group": "trends",
+  "question": "How did the average priority 1 response time change by month?"
+ },
+ {
+  "id": "e260",
+  "group": "trends",
+  "question": "How did the number of priority 1 calls change from January to June?"
  }
 ]

@@ -1,10 +1,21 @@
 [theme]
 base = "light"
-primaryColor = "#257de0"
-backgroundColor = "#f6f8fb"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#191919"
-font = "sans serif"
+primaryColor = "#1f4e79"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f5f7"
+textColor = "#1c2530"
+linkColor = "#1f4e79"
+borderColor = "#d9dde3"
+font = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap, 'Segoe UI', sans-serif"
+codeFont = "'IBM Plex Mono':https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&display=swap, Consolas, monospace"
+baseRadius = "4px"
+baseFontSize = 16
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#f4f5f7"
+secondaryBackgroundColor = "#e9ecf0"
 
 [server]
 headless = true
