@@ -25,7 +25,7 @@ City managers who plan police shifts have years of 911 records but usually canno
 3. *Check and run.* Only a single `SELECT` or `WITH` statement is allowed; `sqlglot` parses it and words such as `DROP` or `DELETE` are blocked. On a database error Gemini sees the message and corrects the query, at most twice.
 4. *Answer.* The user gets a short text, a chart, a table and the SQL explained in plain words (Figure 2).
 
-**Use of AI tools.** Gemini is part of the product. We also used an AI assistant, Claude (Anthropic), during development: to check and correct the schema, to write and debug SQL, the agent and the web app, to prepare RAG notes and test questions, and to draft the documentation, including this report.
+**Use of AI tools.** Gemini is part of the product. We also used an AI assistant, Claude (Anthropic), extensively. One of us wrote the first working version: the loading notebook, the agent notebook with Chroma and Gemini, and a Streamlit app. Claude then reviewed it against the project requirements and reworked and extended it: corrected the schema for 3NF and the data cleaning, added keys, indexes, views and procedures, rewrote much of the agent and the app, and prepared the RAG notes, example queries and tests. It also analysed the data for the business problems and drafted the documentation, including this report.
 
 ## Results
 
