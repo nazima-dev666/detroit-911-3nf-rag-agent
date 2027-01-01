@@ -1,3 +1,4 @@
+# Python 3.12 or newer (numpy 2.5.5 needs it)
 # web app (also used by Streamlit Cloud)
 streamlit==1.68.0
 pandas==3.1.2
