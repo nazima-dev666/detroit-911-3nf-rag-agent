@@ -466,8 +466,17 @@ Return JSON with two fields, written in the same language as the question:
 "explanation": the SQL explained in plain words for someone who does not know SQL: 3-6 short points, each on a new line starting with "• ". Give each table a plain name followed by its real name in brackets."""
 
 
+EXPLAIN_ROWS = 60
+
+
 def explain_with_gemini(question: str, sql: str, df: pd.DataFrame, assumptions: str = "") -> tuple[str, str]:
-    rows = df.head(15).to_string(index=False)
+    # Gemini must see every hour, month or precinct, otherwise it names a wrong maximum
+    rows = df.head(EXPLAIN_ROWS).to_string(index=False)
+    if len(df) > EXPLAIN_ROWS:
+        nums = df.select_dtypes("number")
+        if not nums.empty:
+            rows += (f"\n... only the first {EXPLAIN_ROWS} rows are shown. Minimum and maximum over ALL rows:\n"
+                     + nums.agg(["min", "max"]).to_string())
     out = json.loads(gemini(EXPLAIN_PROMPT.format(question=question, sql=sql, n=len(df), rows=rows,
                                                   assumptions=assumptions or "none"), json_mode=True))
     if isinstance(out, list):
