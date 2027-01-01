@@ -57,7 +57,7 @@ Drawn by `sql/make_er_diagram.py` straight from the live database, so it always 
 | `rag/schema_descriptions.json` | 50 notes for Chroma: every table (8), every column (36) and 6 rules: joins, time, response time, user words, SQL, what the data does not contain |
 | `rag/sql_examples.json` | 30 verified question → SQL examples with their business problem |
 | `rag/app_questions.json` | The same 30 questions, grouped by business problem for the app menu |
-| `testing/holdout_questions.json` | 11 hold-out questions with gold SQL (the agent never sees them) |
+| `testing/holdout_questions.json` | 11 hold-out questions with gold SQL (not stored in Chroma; earlier versions of the agent's rules were tuned on a larger set that included them) |
 | `testing/expected_results.md` | Gold answers for all 41 questions |
 | `testing/results/` | Results of the last test run |
 | `docs/` | ER diagram, business problems, ER audit, technical report ([PDF](docs/technical_report.pdf)), screenshots |

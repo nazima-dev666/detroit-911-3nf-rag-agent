@@ -2,7 +2,7 @@
 
 ## Abstract
 
-City managers who plan police shifts have years of 911 records but usually cannot write SQL. We built an agent that answers plain-language questions, in English or Russian, about 466,101 real Detroit 911 calls (January–June 2016). The data is cleaned and stored in MySQL in third normal form. The agent finds the relevant table descriptions and example queries in a Chroma vector database (schema RAG), asks Gemini to write one read-only SQL query, runs it and explains the result. Eight business problems guided the design. In our last test with Gemini, on a DuckDB copy of the database, the agent matched hand-written SQL on 41 of 41 questions, 11 of which were not among its examples.
+City managers who plan police shifts have years of 911 records but usually cannot write SQL. We built an agent that answers plain-language questions, in English or Russian, about 466,101 real Detroit 911 calls (January–June 2016). The data is cleaned and stored in MySQL in third normal form. The agent finds the relevant table descriptions and example queries in a Chroma vector database (schema RAG), asks Gemini to write one read-only SQL query, runs it and explains the result. Eight business problems guided the design. In our last test with Gemini, on a DuckDB copy of the database, the agent matched hand-written SQL on 41 of 41 questions, 11 of which were not stored among its examples.
 
 ## Introduction
 
@@ -42,7 +42,7 @@ City managers who plan police shifts have years of 911 records but usually canno
 | 7. Domestic violence | 33,496 calls; 4.6% of those with an outcome ended in an arrest; 347 addresses had 10 or more. |
 | 8. Traffic safety | Accidents peak at 16:00–17:00; 58.5% of traffic stops with an outcome ended with a ticket. |
 
-For planners the first result matters most: urgent calls are delayed by waiting for dispatch rather than by distance, so more free cars at peak hours should help more than shorter routes.
+For planners the first result matters most: the delay comes from waiting for dispatch, not from distance. Our interpretation is that free cars are short at busy times; the data does not contain the number of cars on shift, so this needs checking against staffing records.
 
 ![Figure 2. The web app answers a ready question: short answer and chart (left), explanation and SQL (right). Screenshot taken in the app's mode without Gemini, which runs verified examples.](screenshots/report_answer.png)
 
@@ -51,7 +51,7 @@ For planners the first result matters most: urgent calls are delayed by waiting 
 | Test set | First run | After the fix |
 |---|---|---|
 | Example questions (also stored in Chroma) | 29 of 30 | 30 of 30 |
-| Hold-out questions (never shown to the agent) | 11 of 11 | 11 of 11 |
+| Hold-out questions (not stored in Chroma) | 11 of 11 | 11 of 11 |
 
 **Safety.** In our tests the checks blocked every attempt to change data, chain statements, write files or read system tables.
 
@@ -59,4 +59,4 @@ For planners the first result matters most: urgent calls are delayed by waiting 
 
 A normalized schema, short descriptions of every column and a small set of verified examples were enough for a language model to answer business questions about a real database correctly in our tests. The most useful lesson was that valid SQL can still be wrong: priority 1, for example, is stored as codes 10–19, so the notes must explain what values mean.
 
-**Limitations.** The hold-out set is small, and example questions mostly test retrieval. The data covers six months of 2016. About 16% of calls have no precinct area, and some addresses are spelled in several ways. Answers depend on Gemini and its free-tier limits. Next we would merge address variants, add a map of hotspots and grow the hold-out set.
+**Limitations.** Example questions mostly test retrieval. The hold-out set is small and not fully independent: its questions come from a larger set that we used earlier to improve the agent's rules. The data covers six months of 2016. About 16% of calls have no precinct area, and some addresses are spelled in several ways. Answers depend on Gemini and its free-tier limits. Next we would merge address variants, add a map of hotspots and write new test questions that were never used for tuning.

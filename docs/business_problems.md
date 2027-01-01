@@ -9,7 +9,7 @@ All numbers below come from the cleaned database (466,101 calls) and the referen
 
 **Questions:** q01, q02, q03, q15.
 
-**What the data shows.** Priority 1 calls wait 15.2 minutes on average, priority 2 wait 49.0 and priority 3 wait 71.7. Almost all the difference is dispatch waiting time (4.1 vs 37.0 vs 59.5 min), not travel (about 10 min for every level), so the bottleneck is the lack of free cars, not distance. The slowest areas for priority 1 are 412, 411 and 405 (all in precinct 4, about 20–21 min). The number of priority 1 calls that waited more than 30 minutes grew from 325 in January to 606 in June.
+**What the data shows.** Priority 1 calls wait 15.2 minutes on average, priority 2 wait 49.0 and priority 3 wait 71.7. Almost all the difference is dispatch waiting time (4.1 vs 37.0 vs 59.5 min), not travel (about 10 min for every level), so the delay is in waiting for dispatch, not in distance. Our interpretation is that free cars are short; the data has no number of cars on shift, so it cannot prove this. The slowest areas for priority 1 are 412, 411 and 405 (all in precinct 4, about 20–21 min). The number of priority 1 calls that waited more than 30 minutes grew from 325 in January to 606 in June.
 
 **Suggested SQL objects:** `VIEW v_response_by_precinct`, `PROCEDURE sp_slowest_areas(IN p_priority_level INT, IN p_top INT)`.
 
@@ -19,7 +19,7 @@ All numbers below come from the cleaned database (466,101 calls) and the referen
 
 **Questions:** q04, q05, q06, q07.
 
-**What the data shows.** Calls peak at 16:00 (28,499 calls over six months), followed by 17:00 and 18:00, and are lowest at 06:00 (8,546), more than three times fewer. Saturday is the busiest day for citizen calls (60,047), Wednesday the quietest (52,366). Assault calls peak later, at 22:00–00:00. 25.8% of all calls arrive between 22:00 and 05:59.
+**What the data shows.** Calls peak at 16:00 (28,499 calls over six months), followed by 17:00 and 18:00, and are lowest at 06:00 (8,546), more than three times fewer. Saturday is the busiest day for citizen calls (60,047 in total, 2,310 per day). Tuesday is the quietest per day (2,027); Wednesday has the lowest total (52,366) only because the period has 25 Wednesdays and 26 Tuesdays. Assault calls peak later, at 22:00–00:00. 25.8% of all calls arrive between 22:00 and 05:59.
 
 **Suggested SQL objects:** `VIEW v_calls_by_hour_weekday`, `PROCEDURE sp_hourly_load(IN p_category VARCHAR(100))`.
 
