@@ -30,6 +30,8 @@ header[data-testid="stHeader"] { background: transparent; height: 0; }
 .badge { display: inline-block; font-size: .74rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
         background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); padding: 4px 10px; border-radius: 4px; }
 .kpi { background: #fff; border-radius: 6px; padding: 16px 18px; border: 1px solid #d5deea; height: 100%; }
+.kpi .v { white-space: nowrap; }
+@media (max-width: 1150px) { [data-testid="stColumn"]:has(.kpi) { min-width: calc(50% - 1rem); } }   /* narrow window: two rows of cards */
 .kpi .l { color: #666; font-size: .82rem; font-weight: 500; }
 .kpi .v { font-size: 1.65rem; font-weight: 800; color: #0b1f3a; margin-top: 2px; letter-spacing: -.02em; }
 .kpi .s { color: #5d6778; font-size: .78rem; margin-top: 2px; }
@@ -60,9 +62,10 @@ div[data-testid="stChatInput"] textarea { font-size: 1rem; }
 
 
 def md_html(text: str) -> str:
-    """Safely turns **bold** and line breaks into HTML."""
+    """Safely turns **bold**, _notes_ and line breaks into HTML."""
     t = html.escape(text or "")
     t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"(?m)^_(.+)_$", r'<span class="meta">\1</span>', t)      # the agent's note on how it read the question
     return t.replace("\n", "<br>")
 
 
