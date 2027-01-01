@@ -1,6 +1,6 @@
 # Test report
 
-Run: 2027-01-01 19:52, backend duckdb, model gemini-3.5-flash-lite
+Run: 2027-01-01 20:56, backend mysql, model gemini-3.5-flash-lite
 
 | Set | Passed | Total |
 |---|---|---|
@@ -23,4 +23,4 @@ Models that answered: gemini-3.5-flash-lite (41)
 
 ## Failed tests: 0
 
-The first run on the same day passed 40 of 41: q02 failed and was fixed with one rule in the prompt and the RAG (see `docs/technical_report.md`).
+An earlier run on the same day (DuckDB copy) also passed 41 of 41. The very first run passed 40 of 41: q02 failed and was fixed with one rule in the prompt and the RAG (see `docs/technical_report.md`).

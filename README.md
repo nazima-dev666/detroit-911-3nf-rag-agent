@@ -134,7 +134,7 @@ The agent runs only one read-only statement. It must start with `SELECT` or `WIT
 
 ## How to run
 
-You need MySQL 8 (Server + Workbench), Python 3.11 or newer (3.13 recommended), and a Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
+You need MySQL 8 (Server + Workbench), Python 3.12 or newer (3.13 recommended), and a Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
 
 **1. Get the code and install the libraries**
 

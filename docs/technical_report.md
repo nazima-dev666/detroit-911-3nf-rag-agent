@@ -2,7 +2,7 @@
 
 ## Abstract
 
-City managers who plan police shifts have years of 911 records but usually cannot write SQL. We built an agent that answers plain-language questions, in English or Russian, about 466,101 real Detroit 911 calls (January–June 2016). The data is cleaned and stored in MySQL in third normal form. The agent finds the relevant table descriptions and example queries in a Chroma vector database (schema RAG), asks Gemini to write one read-only SQL query, runs it and explains the result. Eight business problems guided the design. In our last test with Gemini, on a DuckDB copy of the database, the agent matched the reference SQL on 41 of 41 questions, 11 of which were not stored among its examples.
+City managers who plan police shifts have years of 911 records but usually cannot write SQL. We built an agent that answers plain-language questions, in English or Russian, about 466,101 real Detroit 911 calls (January–June 2016). The data is cleaned and stored in MySQL in third normal form. The agent finds the relevant table descriptions and example queries in a Chroma vector database (schema RAG), asks Gemini to write one read-only SQL query, runs it and explains the result. Eight business problems guided the design. In our last test with Gemini, on MySQL 8.0, the agent matched the reference SQL on 41 of 41 questions, 11 of which were not stored among its examples.
 
 ## Introduction
 
@@ -46,12 +46,12 @@ For planners the first result matters most: the delay comes from waiting for dis
 
 ![Figure 2. The web app answers a ready question: short answer and chart (left), explanation and SQL (right). Screenshot taken in the app's mode without Gemini, which runs verified examples.](screenshots/report_answer.png)
 
-**Accuracy.** A test passes when the agent's numbers equal those of our reference SQL. Gemini (gemini-3.5-flash-lite) passed 40 of 41 tests on the first run. The failure averaged the parts of the response time over different calls; after we added one rule to the prompt and the notes, all 41 passed. These runs used the DuckDB copy of the database that the online app uses. All 41 reference queries give the same results on that copy and on a MySQL-compatible server (MariaDB).
+**Accuracy.** A test passes when the agent's numbers equal those of our reference SQL. Gemini (gemini-3.5-flash-lite) passed 40 of 41 tests on the first run. The failure averaged the parts of the response time over different calls; after we added one rule to the prompt and the notes, all 41 passed. Both runs used the DuckDB copy of the database that the online app uses. We then repeated the full test on MySQL 8.0.45, with both notebooks run from start to finish, and again all 41 tests passed.
 
-| Test set | First run | After the fix |
-|---|---|---|
-| Example questions (also stored in Chroma) | 29 of 30 | 30 of 30 |
-| Hold-out questions (not stored in Chroma) | 11 of 11 | 11 of 11 |
+| Test set | First run | After the fix | On MySQL 8.0 |
+|---|---|---|---|
+| Example questions (also stored in Chroma) | 29 of 30 | 30 of 30 | 30 of 30 |
+| Hold-out questions (not stored in Chroma) | 11 of 11 | 11 of 11 | 11 of 11 |
 
 **Safety.** In our tests the checks blocked every attempt to change data, chain statements, write files or read system tables.
 

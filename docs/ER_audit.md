@@ -71,4 +71,4 @@ emergency_calls had both `call_datetime` and `shift_id`, and the shift is fully 
 - No duplicate primary keys after cleaning.
 - No negative times, no zero coordinates, no "UNKNOWN" addresses.
 - `call_code → category` holds for every code.
-- All 41 reference SQL queries (30 examples + 11 hold-out) run on this schema, on MySQL/MariaDB and on the DuckDB copy, with the same results.
+- All 41 reference SQL queries (30 examples + 11 hold-out) run on this schema, on MySQL 8.0, MariaDB and the DuckDB copy, with the same results.
