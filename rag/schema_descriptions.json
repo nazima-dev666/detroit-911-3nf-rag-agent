@@ -66,6 +66,12 @@
   "text": "Table dispatch_shifts: time dimension, one row per calendar date and hour of the day (4,286 rows, Jan-Jun 2016). Primary key shift_id, unique (call_date, call_hour). Use it for any question about dates, months, days of the week, hours, peak times. Day of week: DAYNAME(call_date); month: DATE_FORMAT(call_date, '%Y-%m'); weekend: DAYOFWEEK(call_date) IN (1,7)."
  },
  {
+  "id": "c_dispatch_shifts_shift_id",
+  "table": "dispatch_shifts",
+  "type": "column",
+  "text": "dispatch_shifts.shift_id INT, primary key: one row per calendar date + hour. emergency_calls.shift_id points here. Average calls per hour slot = COUNT(*) / COUNT(DISTINCT c.shift_id)."
+ },
+ {
   "id": "c_dispatch_shifts_call_date",
   "table": "dispatch_shifts",
   "type": "column",
@@ -84,6 +90,12 @@
   "text": "Table call_types: lookup of 293 dispatch call codes and the category each belongs to. Primary key call_code. Join emergency_calls.call_code = call_types.call_code to filter or group by category (assault, burglary, accident, etc.)."
  },
  {
+  "id": "c_call_types_call_code",
+  "table": "call_types",
+  "type": "column",
+  "text": "call_types.call_code VARCHAR(30), primary key: numeric dispatch code of the call type (293 codes). Several codes belong to one category; call_description in emergency_calls is the text of the code."
+ },
+ {
   "id": "c_call_types_category",
   "table": "call_types",
   "type": "column",
@@ -96,28 +108,76 @@
   "text": "Table locations: geocoded places where incidents happened (113,013 rows). Primary key location_id. One address can have several locations if the coordinates or precinct area differ. Links to incident_addresses via address_id. Join emergency_calls.location_id = locations.location_id."
  },
  {
+  "id": "c_locations_location_id",
+  "table": "locations",
+  "type": "column",
+  "text": "locations.location_id INT, primary key. emergency_calls.location_id points here. One address can have several location rows, so to count calls per address group by address_id, not by location_id."
+ },
+ {
+  "id": "c_locations_address_id",
+  "table": "locations",
+  "type": "column",
+  "text": "locations.address_id INT, foreign key to incident_addresses.address_id. Join incident_addresses to get the text of the address."
+ },
+ {
   "id": "c_locations_precinct_sca",
   "table": "locations",
   "type": "column",
-  "text": "locations.precinct_sca VARCHAR(10). Police precinct scout car area code, e.g. '1601', '612', '510'. The first one or two digits are the precinct number (612 = precinct 6, area 12; 1601 = precinct 16). Can be NULL (about 16% of calls). Use for 'which precinct' or 'which area' questions."
+  "text": "locations.precinct_sca VARCHAR(10). Police scout car area code, e.g. '612', '1601' (132 areas in 12 precincts). The precinct number is the code without its last two digits: LEFT(precinct_sca, CHAR_LENGTH(precinct_sca) - 2), so '612' is in precinct 6 and '1601' in precinct 16. NULL for about 16% of calls. Use for 'which area' and 'which precinct' questions."
  },
  {
-  "id": "c_locations_lat_lon",
+  "id": "c_locations_latitude",
   "table": "locations",
   "type": "column",
-  "text": "locations.latitude and locations.longitude DECIMAL(9,6). WGS84 coordinates of the incident, Detroit is about latitude 42.25-42.45 and longitude -83.29 to -82.91. NULL when the source had no valid coordinates (about 13% of calls)."
+  "text": "locations.latitude DECIMAL(9,6). WGS84 latitude of the incident, in Detroit about 42.25 to 42.45. NULL when the source had no valid coordinates (about 13% of calls)."
+ },
+ {
+  "id": "c_locations_longitude",
+  "table": "locations",
+  "type": "column",
+  "text": "locations.longitude DECIMAL(9,6). WGS84 longitude of the incident, in Detroit about -83.29 to -82.91. NULL when the source had no valid coordinates (about 13% of calls)."
  },
  {
   "id": "t_incident_addresses",
   "table": "incident_addresses",
   "type": "table",
-  "text": "Table incident_addresses: 56,494 unique street addresses or intersections. Primary key address_id. Column incident_address VARCHAR(255) is the uppercase text, e.g. '6500 METTETAL ST DET' (block-level house number + street + city code: DET = Detroit, HPK = Highland Park, WSU = Wayne State University, DRB = Dearborn, HAM = Hamtramck, SOU = Southfield ...) or an intersection 'WOODWARD AVE MANCHESTER ST HPK'. Join locations.address_id = incident_addresses.address_id. Use LIKE '%MANNING%' to search a street."
+  "text": "Table incident_addresses: 56,494 unique street addresses or intersections, one row each. Primary key address_id. Join locations.address_id = incident_addresses.address_id. Use it for questions about addresses, streets and places that call 911 again and again."
+ },
+ {
+  "id": "c_incident_addresses_address_id",
+  "table": "incident_addresses",
+  "type": "column",
+  "text": "incident_addresses.address_id INT, primary key. locations.address_id points here. Group by address_id to count calls per address."
+ },
+ {
+  "id": "c_incident_addresses_incident_address",
+  "table": "incident_addresses",
+  "type": "column",
+  "text": "incident_addresses.incident_address VARCHAR(255), unique. Address in upper case: house number rounded to the block + street + city code, e.g. '11000 MANNING ST DET' (DET = Detroit, HPK = Highland Park, WSU = Wayne State campus). Intersections have two street names and no number. Some streets are spelled in two ways ('MANNING ST' / 'MANNING S'), so search a street by its main word: LIKE '%MANNING%'."
  },
  {
   "id": "t_call_dispositions",
   "table": "call_dispositions",
   "type": "table",
   "text": "Table call_dispositions: the outcome of a call and the unit that handled it (273,342 rows; calls with no recorded outcome or unit have no row). Columns: disposition_id PK, call_no (unique, FK to emergency_calls), unit_id (FK to responding_units, can be NULL), disposition. Use INNER JOIN for outcome questions."
+ },
+ {
+  "id": "c_call_dispositions_disposition_id",
+  "table": "call_dispositions",
+  "type": "column",
+  "text": "call_dispositions.disposition_id INT, primary key (a simple counter). One row per call that has an outcome or a unit. Join by call_no, not by this column."
+ },
+ {
+  "id": "c_call_dispositions_call_no",
+  "table": "call_dispositions",
+  "type": "column",
+  "text": "call_dispositions.call_no VARCHAR(30), foreign key to emergency_calls.call_no, unique: at most one outcome row per call. 192,759 calls (41%) have no row here, so use LEFT JOIN when you need all calls and INNER JOIN for questions about outcomes or units."
+ },
+ {
+  "id": "c_call_dispositions_unit_id",
+  "table": "call_dispositions",
+  "type": "column",
+  "text": "call_dispositions.unit_id INT, foreign key to responding_units.unit_id: the unit that handled the call. NULL in 46,048 rows (outcome known but no unit)."
  },
  {
   "id": "c_call_dispositions_disposition",
@@ -132,717 +192,111 @@
   "text": "Table responding_units: 1,749 police units (patrol cars, details) that responded to calls. Primary key unit_id; unit_code VARCHAR(50) is the radio code, e.g. '0201' (precinct 2, car 01), 'WS6885' (Wayne State unit); primary_agency is the agency the unit most often worked for ('DPD', 'WSPD', 'HPP'). Join call_dispositions.unit_id = responding_units.unit_id."
  },
  {
+  "id": "c_responding_units_unit_id",
+  "table": "responding_units",
+  "type": "column",
+  "text": "responding_units.unit_id INT, primary key; call_dispositions.unit_id points here."
+ },
+ {
+  "id": "c_responding_units_unit_code",
+  "table": "responding_units",
+  "type": "column",
+  "text": "responding_units.unit_code VARCHAR(50), unique radio code of a police unit. Detroit codes start with the precinct number: '0201' = precinct 2, car 01. Codes that start with 'WS' belong to Wayne State University Police."
+ },
+ {
+  "id": "c_responding_units_primary_agency",
+  "table": "responding_units",
+  "type": "column",
+  "text": "responding_units.primary_agency VARCHAR(20). The agency the unit worked for most often: 'DPD' (1,617 units), 'WSPD' (85), 'HPP' (47)."
+ },
+ {
   "id": "t_response_metrics",
   "table": "response_metrics",
   "type": "table",
   "text": "Table response_metrics: timing of each call, all in MINUTES, one row per call (1:1 with emergency_calls via unique call_no). About 70% of rows have tot_response_time = 0: no unit was sent or the call was handled without arriving (officer-initiated calls, prank and hang-up calls, calls handled by phone). 0 means the step did not happen, so ALWAYS filter the averaged column > 0 (e.g. m.tot_response_time > 0) and, for response time, officer_initiated = 0. NULL means the source value was invalid (negative) and was cleaned. City average response time for citizen calls is about 48.5 minutes; priority 1 about 15 minutes."
  },
  {
-  "id": "c_response_metrics_times",
+  "id": "c_response_metrics_metric_id",
   "table": "response_metrics",
   "type": "column",
-  "text": "response_metrics columns, all in minutes, DECIMAL(7,1): intake_time = time to answer and enter the call; dispatch_time = waiting time until a unit was dispatched; travel_time = time from dispatch to arrival on scene; tot_response_time = total time a citizen waits for police to arrive (the main 'response time' KPI; use it whenever a question says response time); time_on_scene = how long the unit stayed at the incident; total_time = whole duration of the call. The parts are recorded separately and do not always add up exactly, so always read the stored column instead of summing parts."
+  "text": "response_metrics.metric_id INT, primary key (a simple counter). Join by call_no, not by this column."
  },
  {
-  "id": "obj_views",
-  "table": "views",
-  "type": "database_object",
-  "text": "Views (read them like tables): v_response_by_precinct(precinct_sca, priority_level, calls, avg_dispatch_min, avg_travel_min, avg_response_min) = response times of citizen calls per precinct area and priority level 1-5; v_calls_by_hour_weekday(day_of_week, day_num, call_hour, calls) = number of calls per weekday and hour; v_outcome_by_category(category, disposition, calls) = how calls of each category ended; v_repeat_addresses(address_id, incident_address, calls) = number of citizen calls per address."
- },
- {
-  "id": "obj_procedures",
-  "table": "procedures",
-  "type": "database_object",
-  "text": "Stored procedures exist in MySQL (sql/02_views_procedures.sql), but the agent only runs SELECT/WITH queries, so it does not use CALL. Each procedure has an equivalent SELECT: sp_slowest_areas(level, top) = SELECT ... FROM v_response_by_precinct WHERE priority_level = level AND calls >= 50 ORDER BY avg_response_min DESC LIMIT top; sp_hourly_load(category) = calls per hour of one category; sp_category_outcomes(category) = outcome shares from v_outcome_by_category; sp_hotspots(category, min_calls) = addresses with at least min_calls citizen calls; sp_get_category_performance(category) = calls and response times of a category by shift period."
- },
- {
-  "id": "c_locations_location_id",
-  "table": "locations",
+  "id": "c_response_metrics_call_no",
+  "table": "response_metrics",
   "type": "column",
-  "text": "locations.location_id INT, primary key; locations.address_id INT, foreign key to incident_addresses.address_id. One address can have several location rows when coordinates or precinct area differ, so group by a.address_id (not l.location_id) to count calls per address."
+  "text": "response_metrics.call_no VARCHAR(30), foreign key to emergency_calls.call_no, unique: every call has exactly one row of timings (1:1)."
  },
  {
-  "id": "c_incident_addresses_address",
-  "table": "incident_addresses",
-  "type": "column",
-  "text": "incident_addresses.incident_address VARCHAR(255), unique. Block-level address in upper case: house number rounded to the block (e.g. '11000 MANNING ST DET') + street + city code. Ends with a city code: ' DET' Detroit (48,268 addresses), ' HPK' Highland Park, ' DRB' Dearborn, ' HAM' Hamtramck, ' WAR' Warren, ' WSU' Wayne State campus, ' RED' Redford, ' SOU' Southfield, ' HAR' Harper Woods and a few others (border addresses). Filter a city with LIKE '% HPK'. Intersections have two street names and no number ('WOODWARD AVE MANCHESTER ST HPK'). Some streets are spelled in two ways ('11000 MANNING ST' / '11000 MANNING S'), and suffixes vary ('WOODWARD AVE' / 'WOODWARD AV', 'MANNING ST' / 'MANNING S'), so when a user asks about a street search only the main street word: LIKE '%WOODWARD%', LIKE '%MANNING%'. Street name without the number: TRIM(SUBSTRING(incident_address, LOCATE(' ', incident_address) + 1))."
- },
- {
-  "id": "c_responding_units_unit_code",
-  "table": "responding_units",
-  "type": "column",
-  "text": "responding_units.unit_code VARCHAR(50), unique radio code of a police unit. DPD codes start with the precinct number: '0201' = precinct 2 car 01, '0201A', '0201/1' = variants of the same car; 'WS...' = Wayne State; HPP units are Highland Park. responding_units.primary_agency = the agency the unit worked for most often ('DPD' 1,617 units, 'WSPD' 85, 'HPP' 47)."
- },
- {
-  "id": "c_call_dispositions_unit_id",
-  "table": "call_dispositions",
-  "type": "column",
-  "text": "call_dispositions.unit_id INT, foreign key to responding_units.unit_id; NULL in 46,048 rows (outcome known but no unit). call_dispositions.call_no is UNIQUE: at most one outcome row per call. 192,759 calls (41%) have no row at all in call_dispositions, so use LEFT JOIN when you need all calls and INNER JOIN for questions about outcomes or units."
- },
- {
-  "id": "c_response_metrics_intake",
+  "id": "c_response_metrics_intake_time",
   "table": "response_metrics",
   "type": "column",
   "text": "response_metrics.intake_time DECIMAL(7,1), minutes from answering the call to finishing entering it. Average about 2 minutes. Use intake_time > 0."
  },
  {
-  "id": "c_response_metrics_dispatch",
+  "id": "c_response_metrics_dispatch_time",
   "table": "response_metrics",
   "type": "column",
   "text": "response_metrics.dispatch_time DECIMAL(7,1), minutes the call waited in the queue until a car was dispatched. This is the main reason why priority 2-3 calls are slow (37-60 min of waiting). Words: 'waiting for a car', 'queue time', 'dispatch delay'."
  },
  {
-  "id": "c_response_metrics_travel",
+  "id": "c_response_metrics_travel_time",
   "table": "response_metrics",
   "type": "column",
   "text": "response_metrics.travel_time DECIMAL(7,1), minutes from dispatch until the car arrived on scene (driving time, about 10 minutes for all priorities)."
  },
  {
-  "id": "c_response_metrics_total_response",
+  "id": "c_response_metrics_tot_response_time",
   "table": "response_metrics",
   "type": "column",
   "text": "response_metrics.tot_response_time DECIMAL(7,1), total minutes a citizen waited from the call until police arrived. This is THE 'response time' KPI; use it for 'response time', 'how fast', 'how long to arrive', 'время реагирования', 'время прибытия'. Filter c.officer_initiated = 0 AND m.tot_response_time > 0."
  },
  {
-  "id": "c_response_metrics_on_scene",
+  "id": "c_response_metrics_time_on_scene",
   "table": "response_metrics",
   "type": "column",
-  "text": "response_metrics.time_on_scene DECIMAL(7,1), minutes the unit spent at the incident. response_metrics.total_time DECIMAL(7,1), minutes of the whole event from call to closing. For workload in hours use SUM(time_on_scene) / 60. Filter > 0."
+  "text": "response_metrics.time_on_scene DECIMAL(7,1), minutes the unit spent at the incident. Use > 0 for averages. For workload in hours use SUM(time_on_scene) / 60."
  },
  {
-  "id": "values_category_meaning",
-  "table": "call_types",
-  "type": "values",
-  "text": "Meaning of call_types.category values and their share of calls: 'PRANK/OTHER' 45.4% (hang ups, prank calls, call back desk, advised caller, referred to state police), 'INVESTIGATE PERSON' 7.2% (check well-being, person down/overdose, wanted person), 'FAMILY TROUBLE' 7.2% (domestic violence), 'SA' 5.6% (special attention: officer checks a place), 'ASSAULT' 4.6% (assault and battery, shootings, stabbings), 'DISORDERLY PERSON' 4.1% (disturbance, noise), 'TS' 3.6% and 'T' 2.0% (traffic stops), 'ACCIDENT' 3.5% (car crashes), 'OTHER' 2.6%, 'BURGLARY' 2.1% (breaking and entering), 'ALARM' 1.9%, 'SI' 1.6% (subject investigation), 'AUTO THEFT' 1.5% (stolen vehicle), 'TRAFFIC' 1.5%, 'MEDICAL' 1.3% (mental health crisis, EMS assist), 'DRUGS' 0.8% (narcotics), 'LARCENY' 0.6% (theft), 'ANIMAL' 0.6%, 'ROBBERY' 0.4% (armed and unarmed robbery, carjacking), 'TI' 0.4% (traffic investigation), '31' (suicide in progress, dead person), 'W8' (assist motorist), 'FIRE', 'AR' (arrest), 'W3' (auto report), '93' (prisoner transport), 'RAPE' (sexual assault), 'SPECIAL DETAIL', '90' (meet officer), 'W5', 'SS' (subject stop), 'TO' (tow), 'RA' (narcotics raid), '99'."
- },
- {
-  "id": "values_synonyms",
-  "table": "call_types",
-  "type": "values",
-  "text": "Synonyms to map user words to categories: domestic violence / family fight / семейный конфликт = 'FAMILY TROUBLE'; theft / кража = 'LARCENY'; stolen car / угон = 'AUTO THEFT'; break-in / burglary / взлом = 'BURGLARY'; robbery / грабёж / ограбление = 'ROBBERY'; car crash / ДТП / авария = 'ACCIDENT'; traffic stop = category IN ('TS', 'T'); fight / attack / нападение / драка = 'ASSAULT'; sexual assault / изнасилование = 'RAPE'; drugs / наркотики = 'DRUGS'; noise / disturbance / шум = 'DISORDERLY PERSON'; mental health / medical / скорая = 'MEDICAL'; shooting / стрельба = call_description LIKE '%SHOOT%' OR LIKE '%SHOT%'; gun / weapon / оружие = call_description LIKE '%GUN%' OR '%WEAPON%' OR '%ARMED%'; suicide = call_description LIKE '%SUICIDE%'. Places: precinct / участок / отделение = precinct number LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2); area / scout car area / zone / district / район / зона = l.precinct_sca."
- },
- {
-  "id": "values_disposition_meaning",
-  "table": "call_dispositions",
-  "type": "values",
-  "text": "Meaning of call_dispositions.disposition values (counts): 'NO PROBLEM FOUND' 48,190; 'HANDLED BY OTHER' 43,183 (another unit or agency took it); 'INV - NO FURTHER ACTION' 35,104 (investigated, nothing more needed); 'INV - FURTHER ACTION TAKEN' 28,937; 'REPORT' 20,357 (police report written); 'TICKET ISSUED' 19,188; 'NCF' 7,265; 'ADV' 7,161 (advised); 'DETAIL COMPLETED' 6,040; 'ARREST' 5,398; 'IMP' 4,705 (vehicle impounded); 'AC1' 4,511 and 'AC2' 576 (accident report codes); 'NSA' 4,362; 'FALSE ALARM - RESIDENCE' 3,720, 'FALSE ALARM - BUSINESS' 2,503, 'FALSE ALARM - OTHER' 1,834; 'MSG' 3,699 (message delivered); 'TRP' 3,536 (transported); 'CANCELLED BY CALLER' 2,871; 'ASSIST' 2,850; 'WARNING GIVEN' 2,600; 'UNK' 2,216 (unknown); 'RECOV STOLEN AUTO' 1,741; 'INV SUSP AND RELEASED' 825; 'UTC' 776 (unable to contact); 'CAN' 388 (cancelled); 'DUP' 134 (duplicate call); 'CANCELLED BY DISPATCH' 117. Short codes come from the source system and are not documented further. disposition is NULL in 7,713 rows (unit known, outcome not)."
- },
- {
-  "id": "values_agency_priority",
-  "table": "emergency_calls",
-  "type": "values",
-  "text": "Value counts. agency: 'DPD' 439,862 calls, 'WSPD' 21,131, 'HPP' 5,108. Priority level (FLOOR(priority/10)): 1 = 42,442 calls (9.1%), 2 = 59,103, 3 = 177,254, 4 = 8,285, 5 = 179,017 (38%, mostly prank/hang-up calls that need no car). Raw codes used: 10, 11, 13, 14, 20, 21, 22, 30-37, 40-46, 50. officer_initiated = 1 for about 17% of calls."
- },
- {
-  "id": "values_precincts",
-  "table": "locations",
-  "type": "values",
-  "text": "Precincts. precinct_sca has 132 scout car areas in 12 precincts. Precinct number = LEFT(precinct_sca, CHAR_LENGTH(precinct_sca) - 2): '2','3','4','5','6','7','8','9','10','11','12' and '16' (precinct 16 is a special district). Example: area '612' is in precinct 6, area '1601' in precinct 16. Busiest areas: '907', '612', '1601', '1005', '901'. When a user says 'precinct 6' filter LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '6'; when they give a 3-4 digit code filter l.precinct_sca = '612'."
- },
- {
-  "id": "rule_time",
-  "table": "dispatch_shifts",
-  "type": "rule",
-  "text": "Time rules. Date range: 2016-01-01 to 2016-06-28 (180 days, January to June 2016, June is incomplete: 28 days). Month: DATE_FORMAT(s.call_date, '%Y-%m') or MONTH(s.call_date). Quarter: QUARTER(s.call_date). Day of week name: DAYNAME(s.call_date); order days with DAYOFWEEK(s.call_date) (1 = Sunday ... 7 = Saturday). Weekend = DAYOFWEEK(s.call_date) IN (1, 7). Night = s.call_hour >= 22 OR s.call_hour < 6. Shift periods used by the department views: Morning = hours 6-13, Afternoon = 14-21, Night = 22-5. Exact time of the call: c.call_time. 'Per day on average' = COUNT(*) / COUNT(DISTINCT s.call_date)."
- },
- {
-  "id": "rule_citizen_calls",
-  "table": "emergency_calls",
-  "type": "rule",
-  "text": "Business rules. 'Citizen calls' / 'calls from residents' / 'real 911 calls' = c.officer_initiated = 0. For hotspot / repeat-address questions count only citizen calls. Response time questions: c.officer_initiated = 0 AND m.tot_response_time > 0. When a question asks 'which X has the most / slowest' return a ranked list ORDER BY ... DESC with LIMIT 10 unless a number is given; for 'which one' questions LIMIT 1 is fine. For averages over groups add HAVING COUNT(*) >= 50 (or 100) so tiny groups do not top the list, and say so."
- },
- {
-  "id": "rule_out_of_scope",
-  "table": "database",
-  "type": "rule",
-  "text": "What the database does NOT contain: no caller names, phone numbers or personal data; no victim or suspect information; no crime outcomes in court; no weather, population, income or census data; no data before 2016-01-01 or after 2016-06-28; no other cities; no fire department or EMS response times (only police); no officer names (only unit codes); no costs or budgets. Questions about these are out of scope and must be answered with an explanation, not with a guessed query. Predictions ('how many calls will there be in July') can only be answered by showing the historical trend."
- },
- {
-  "id": "rule_sql_dialect",
-  "table": "database",
-  "type": "rule",
-  "text": "SQL dialect: MySQL 8. Allowed: SELECT, WITH (CTE), window functions (ROW_NUMBER, RANK, LAG, SUM() OVER), CASE, IF, DATE_FORMAT, DAYNAME, DAYOFWEEK, MONTH, QUARTER, DATEDIFF, LEFT, CHAR_LENGTH, LOCATE, SUBSTRING, REGEXP, LIKE. Not allowed: CALL, INSERT/UPDATE/DELETE, temporary tables, variables, PERCENTILE functions, several statements. Boolean sums work: SUM(t.category = 'ASSAULT') counts matching rows. Percent of total: ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)."
+  "id": "c_response_metrics_total_time",
+  "table": "response_metrics",
+  "type": "column",
+  "text": "response_metrics.total_time DECIMAL(7,1), minutes of the whole event, from the call until it was closed. Use > 0 for averages."
  },
  {
   "id": "rule_joins",
-  "table": "database",
+  "table": "all",
   "type": "rule",
   "text": "Join paths. calls -> date/hour: emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id. calls -> category: JOIN call_types t ON t.call_code = c.call_code. calls -> place: JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id. calls -> timings: JOIN response_metrics m ON m.call_no = c.call_no. calls -> outcome and unit: JOIN call_dispositions d ON d.call_no = c.call_no JOIN responding_units u ON u.unit_id = d.unit_id. There is no direct link between units and precinct other than through the calls they handled."
  },
  {
-  "id": "obj_view_summary",
-  "table": "vw_call_summary",
-  "type": "view",
-  "text": "View vw_call_summary: one denormalized row per call (466,101 rows) with call_no, call_datetime, call_date, call_hour, day_of_week, shift_period ('Morning','Afternoon','Night'), agency, priority, priority_level, category, call_description, officer_initiated, incident_address, precinct_sca, unit_code, disposition, dispatch_time, travel_time, tot_response_time, time_on_scene, total_time. Easy to use for lookups of single calls and simple filters; for heavy aggregations joining the base tables is faster."
+  "id": "rule_time",
+  "table": "all",
+  "type": "rule",
+  "text": "Time rules. Date range: 2016-01-01 to 2016-06-28 (180 days, January to June 2016, June is incomplete: 28 days). Month: DATE_FORMAT(s.call_date, '%Y-%m') or MONTH(s.call_date). Quarter: QUARTER(s.call_date). Day of week name: DAYNAME(s.call_date); order days with DAYOFWEEK(s.call_date) (1 = Sunday ... 7 = Saturday). Weekend = DAYOFWEEK(s.call_date) IN (1, 7). Night = s.call_hour >= 22 OR s.call_hour < 6. Shift periods: Morning = hours 6-13, Afternoon = 14-21, Night = 22-5. Exact time of the call: c.call_time. 'Per day on average' = COUNT(*) / COUNT(DISTINCT s.call_date)."
  },
  {
-  "id": "cat_prank_other",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'PRANK/OTHER' (call_types.category = 'PRANK/OTHER'): hang ups, prank calls, call-back-desk requests, callers advised, referrals to Michigan State Police; usually priority 5, no car is sent. 211,565 calls (45.4% of all), 16 call codes. Most common call_description values: 'HANG UP/PRANKS' (76,647), 'CALL BACK DESK' (36,729), 'PRANK CALL' (30,199), 'ADVISED CLR' (22,974), 'REF TO MSP' (13,851), 'REF OUTSD AGENCY' (11,643). Usual priority level 5; 0.0% officer-initiated; average response time of citizen calls 13.1 min."
+  "id": "rule_response_time",
+  "table": "all",
+  "type": "rule",
+  "text": "Business rules. 'Citizen calls' / 'calls from residents' / 'real 911 calls' = c.officer_initiated = 0. For hotspot / repeat-address questions count only citizen calls. Response time questions: c.officer_initiated = 0 AND m.tot_response_time > 0. To compare the parts of the response time (intake, dispatch, travel), use these same calls for every part and plain AVG, so the parts add up to the total. When a question asks 'which X has the most / slowest' return a ranked list ORDER BY ... DESC with LIMIT 10 unless a number is given; for 'which one' questions LIMIT 1 is fine. For averages over groups add HAVING COUNT(*) >= 50 (or 100) so tiny groups do not top the list, and say so."
  },
  {
-  "id": "cat_investigate_person",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'INVESTIGATE PERSON' (call_types.category = 'INVESTIGATE PERSON'): check on a person: well-being check, person down / overdose, wanted person, suspicious person. 33,694 calls (7.2% of all), 14 call codes. Most common call_description values: 'CWW' (13,332), 'INV PRSN' (9,259), '1 DWN/OVR WHL/OD' (4,886), 'MEET PERSON' (1,242), 'WELL BEING CHK' (1,199), 'MISSNG SERIOUS' (1,135). Usual priority level 2; 2.3% officer-initiated; average response time of citizen calls 53.1 min."
+  "id": "rule_user_words",
+  "table": "all",
+  "type": "rule",
+  "text": "How to translate the words of the user into values. Categories (call_types.category): domestic violence / family fight / семейный конфликт = 'FAMILY TROUBLE'; theft / кража = 'LARCENY'; stolen car / угон = 'AUTO THEFT'; break-in / burglary / взлом = 'BURGLARY'; robbery / грабёж / ограбление = 'ROBBERY'; car crash / ДТП / авария = 'ACCIDENT'; traffic stop = category IN ('TS', 'T'); fight / attack / нападение / драка = 'ASSAULT'; sexual assault / изнасилование = 'RAPE'; drugs / наркотики = 'DRUGS'; noise / disturbance / шум = 'DISORDERLY PERSON'; mental health / medical / скорая = 'MEDICAL'; shooting / стрельба = call_description LIKE '%SHOOT%' OR LIKE '%SHOT%'; gun / weapon / оружие = call_description LIKE '%GUN%' OR '%WEAPON%' OR '%ARMED%'; suicide = call_description LIKE '%SUICIDE%'. patrol check = 'SA'; prank / hang up = 'PRANK/OTHER'. Outcomes (call_dispositions.disposition): arrest = 'ARREST'; ticket / fine / штраф = 'TICKET ISSUED'; police report = 'REPORT'; nothing found = 'NO PROBLEM FOUND'; false alarm = LIKE 'FALSE ALARM%'. Places: precinct / участок / отделение = precinct number LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2); area / scout car area / zone / district / район / зона = l.precinct_sca."
  },
  {
-  "id": "cat_family_trouble",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'FAMILY TROUBLE' (call_types.category = 'FAMILY TROUBLE'): domestic violence and family disputes (FT = family trouble, A/B = assault and battery, I/P = in progress). 33,496 calls (7.2% of all), 29 call codes. Most common call_description values: 'FT A/B I/P' (9,933), 'FT DSTB' (9,747), 'FT FA I/P' (3,492), 'FT A/B J/H' (2,075), 'FT MDP I/P' (1,538), 'FT PERS WEP/GUN' (1,336). Usual priority level 1; 0.0% officer-initiated; average response time of citizen calls 44.5 min."
+  "id": "rule_sql",
+  "table": "all",
+  "type": "rule",
+  "text": "SQL dialect: MySQL 8. Allowed: SELECT, WITH (CTE), window functions (ROW_NUMBER, RANK, LAG, SUM() OVER), CASE, IF, DATE_FORMAT, DAYNAME, DAYOFWEEK, MONTH, QUARTER, DATEDIFF, LEFT, CHAR_LENGTH, LOCATE, SUBSTRING, REGEXP, LIKE. Not allowed: CALL, INSERT/UPDATE/DELETE, temporary tables, variables, PERCENTILE functions, several statements. Boolean sums work: SUM(t.category = 'ASSAULT') counts matching rows. Percent of total: ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)."
  },
  {
-  "id": "cat_sa",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'SA' (call_types.category = 'SA'): special attention: an officer checks a place on patrol (officer-initiated). 26,083 calls (5.6% of all), 1 call codes. Most common call_description values: 'SPECIAL ATTN' (26,083). Usual priority level 3; 100.0% officer-initiated; average response time of citizen calls n/a min."
- },
- {
-  "id": "cat_assault",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'ASSAULT' (call_types.category = 'ASSAULT'): assault and battery, shootings, stabbings, felonious assault. 21,399 calls (4.6% of all), 21 call codes. Most common call_description values: 'A/B I/P OR J/H' (6,548), 'SHOTS I/P' (4,508), 'PERS W/WEAPON' (3,350), 'FA I/P OTHR' (1,774), 'FA I/P GUN' (1,683), 'FA J/H' (582). Usual priority level 2; 0.2% officer-initiated; average response time of citizen calls 32.4 min."
- },
- {
-  "id": "cat_disorderly_person",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'DISORDERLY PERSON' (call_types.category = 'DISORDERLY PERSON'): disturbance, noise and music complaints, bus boarding problems, landlord-tenant disputes, squatters. 19,044 calls (4.1% of all), 10 call codes. Most common call_description values: 'DISTB' (12,357), 'DDOT/BOARDING' (2,601), 'NOISE/MUSIC' (2,183), 'LNLRD/TNT DIST' (690), 'SQUAT/DISTB' (510), 'FRAUD I/P' (306). Usual priority level 3; 13.7% officer-initiated; average response time of citizen calls 67.3 min."
- },
- {
-  "id": "cat_ts",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'TS' (call_types.category = 'TS'): traffic stop (newer code). 16,959 calls (3.6% of all), 1 call codes. Most common call_description values: 'TRAFFIC STOP' (16,959). Usual priority level 3; 100.0% officer-initiated; average response time of citizen calls 10.6 min."
- },
- {
-  "id": "cat_accident",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'ACCIDENT' (call_types.category = 'ACCIDENT'): vehicle crashes: AUTO X = accident, INJ = with injuries, H/R = hit and run. 16,453 calls (3.5% of all), 14 call codes. Most common call_description values: 'AUTO X' (6,470), 'AUTO X-INJ' (2,469), 'MISC TRFFC' (2,463), 'AUTO X H/R' (2,049), 'PKG-BLK DRV/ALLY' (1,131), 'AUTO X PED W/INJ' (454). Usual priority level 2; 1.1% officer-initiated; average response time of citizen calls 42.1 min."
- },
- {
-  "id": "cat_other",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'OTHER' (call_types.category = 'OTHER'): special attention details, building checks, admitted persons, alarms with unknown cause. 12,133 calls (2.6% of all), 38 call codes. Most common call_description values: 'SPEC ATTN/DETAIL' (4,394), 'INT BLDG CHECK' (1,943), 'ADMIT' (926), 'ALARM UNK CAUSE' (699), 'UNIV PARKING VIO' (620), 'ESCORTNON-DEPT' (616). Usual priority level 3; 64.3% officer-initiated; average response time of citizen calls 51.1 min."
- },
- {
-  "id": "cat_burglary",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'BURGLARY' (call_types.category = 'BURGLARY'): breaking and entering of homes and businesses (B&E). 9,655 calls (2.1% of all), 15 call codes. Most common call_description values: 'B/E HI-1 I/P' (2,029), 'B/E OTHR I/P' (1,850), 'B/E HI-2 I/P' (1,543), 'B/E HI-2 J/H' (1,106), 'B/E HI2 RPT/TCRU' (786), 'SCRP/STRP BLD IP' (768). Usual priority level 3; 0.2% officer-initiated; average response time of citizen calls 57.8 min."
- },
- {
-  "id": "cat_t",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'T' (call_types.category = 'T'): traffic stop (older code); together with TS = all traffic stops. 9,298 calls (2.0% of all), 1 call codes. Most common call_description values: 'TRAFFIC STOP' (9,298). Usual priority level 3; 100.0% officer-initiated; average response time of citizen calls n/a min."
- },
- {
-  "id": "cat_alarm",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'ALARM' (call_types.category = 'ALARM'): verified alarms, panic/duress alarms, hold-up alarms, bank alarms. 8,835 calls (1.9% of all), 8 call codes. Most common call_description values: 'VERIFIED ALRM' (3,430), 'PANIC/DURESS ALM' (2,849), 'HOLD UP ALM' (2,130), 'H.PRK ALRM' (241), 'BANK ALRM' (112), 'ATM ALARM' (50). Usual priority level 2; 0.1% officer-initiated; average response time of citizen calls 33.4 min."
- },
- {
-  "id": "cat_si",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'SI' (call_types.category = 'SI'): subject investigation (officer stops and checks a person). 7,389 calls (1.6% of all), 1 call codes. Most common call_description values: 'SUBJECT INV' (7,389). Usual priority level 3; 100.0% officer-initiated; average response time of citizen calls n/a min."
- },
- {
-  "id": "cat_auto_theft",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'AUTO THEFT' (call_types.category = 'AUTO THEFT'): stolen vehicles, carjacking reports, recovered vehicles. 7,135 calls (1.5% of all), 9 call codes. Most common call_description values: 'REC VEH' (2,264), 'UDAA RPT-PCT' (1,065), 'INV VH-STLN-TCRU' (921), 'UDAA I/P' (911), 'B/E AUTO RPT/TCR' (741), 'B/E AUTO I/P' (600). Usual priority level 3; 0.3% officer-initiated; average response time of citizen calls 72.1 min."
- },
- {
-  "id": "cat_traffic",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'TRAFFIC' (call_types.category = 'TRAFFIC'): traffic problems, see-remarks traffic calls, transports. 7,087 calls (1.5% of all), 13 call codes. Most common call_description values: 'TRAFFIC STOP' (4,658), 'SEE REMARKS' (2,053), 'TRANS MALE' (181), 'OUT CITY' (126), 'TRANS FEMALE' (44), 'TRANS JUV' (13). Usual priority level 3; 68.7% officer-initiated; average response time of citizen calls 64.6 min."
- },
- {
-  "id": "cat_medical",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'MEDICAL' (call_types.category = 'MEDICAL'): mental health crises, EMS assists, invalid aid. 5,905 calls (1.3% of all), 7 call codes. Most common call_description values: 'MNTL-VIO NT ARM' (1,881), 'MNTL PPRS/CRISIS' (1,555), 'MT EMS-TRO/ENTRY' (786), 'AID INVALID' (568), 'MNTL-VIO ARMD' (534), 'MT EMS-DSTB' (448). Usual priority level 2; 0.1% officer-initiated; average response time of citizen calls 57.4 min."
- },
- {
-  "id": "cat_drugs",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'DRUGS' (call_types.category = 'DRUGS'): narcotics complaints. 3,605 calls (0.8% of all), 4 call codes. Most common call_description values: 'MDP I/P' (1,716), 'NARC I/P' (1,341), 'MDP REPT/TCRU' (492), 'NARC RPT/NARC' (55), 'DISTB' (1). Usual priority level 2; 0.0% officer-initiated; average response time of citizen calls 68.9 min."
- },
- {
-  "id": "cat_larceny",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'LARCENY' (call_types.category = 'LARCENY'): theft without force (larceny). 2,706 calls (0.6% of all), 4 call codes. Most common call_description values: 'LARC PPTY I/P' (1,442), 'LARC PTY RPT/TCR' (774), 'LARC PRS RPT/TCR' (251), 'LARC PRSN I/P' (237), '3' (2). Usual priority level 3; 0.5% officer-initiated; average response time of citizen calls 86.2 min."
- },
- {
-  "id": "cat_animal",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'ANIMAL' (call_types.category = 'ANIMAL'): vicious or stray animals, animal bites, dog fights. 2,627 calls (0.6% of all), 6 call codes. Most common call_description values: 'VIC ANML/CHAS'G' (2,155), 'OTHR ANML-CNTRL' (263), 'ANML BITE-SERIOU' (124), 'ANML FITE-GAMBLG' (47), 'ANML MAULG I/P' (31), 'ANML BITE-TCRU' (6). Usual priority level 2; 0.2% officer-initiated; average response time of citizen calls 60.0 min."
- },
- {
-  "id": "cat_robbery",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'ROBBERY' (call_types.category = 'ROBBERY'): robbery with or without a weapon (R/A = robbery armed), carjacking. 1,955 calls (0.4% of all), 8 call codes. Most common call_description values: 'RNA I/P' (580), 'R/A I/P GUN' (560), 'R/A JH ANY WEP' (463), 'R/A I/P OTHR' (134), 'R/A REPT' (124), 'RNA RPT/TCRU' (81). Usual priority level 1; 0.4% officer-initiated; average response time of citizen calls 18.8 min."
- },
- {
-  "id": "cat_ti",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'TI' (call_types.category = 'TI'): traffic investigation. 1,819 calls (0.4% of all), 1 call codes. Most common call_description values: 'TRAFFIC INV' (1,819). Usual priority level 3; 99.9% officer-initiated; average response time of citizen calls n/a min."
- },
- {
-  "id": "cat_31",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category '31' (call_types.category = '31'): suicide in progress or reported, dead person found. 1,665 calls (0.4% of all), 5 call codes. Most common call_description values: 'SUICIDE I/P' (1,057), 'DEAD-POSS/OBV' (582), 'SUICIDE REPT' (11), 'DEAD-RPT' (8), 'HOMI I/P' (6), 'REF OUTSD AGENCY' (1). Usual priority level 1; 0.1% officer-initiated; average response time of citizen calls 22.8 min."
- },
- {
-  "id": "cat_w8",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'W8' (call_types.category = 'W8'): assist motorist, accident report, noise complaints (walk-in / telephone reports). 1,038 calls (0.2% of all), 13 call codes. Most common call_description values: 'ASSIST MOTORIST' (511), 'ACCIDENT RPT' (240), 'DISORDERLY PERS' (100), 'NOISE COMPLT' (66), 'B&E ALARM' (46), 'UNK WHATS WRONG' (23). Usual priority level 4; 25.0% officer-initiated; average response time of citizen calls 7.7 min."
- },
- {
-  "id": "cat_fire",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'FIRE' (call_types.category = 'FIRE'): fires reported to police. 1,025 calls (0.2% of all), 8 call codes. Most common call_description values: 'FIRES-ALL' (326), 'BOMB/ARSON I/P' (313), 'DFD HELP/TROUBLE' (105), 'BOMB/ARSON RPT' (101), 'DFD HELP/TRAFFIC' (95), 'BOMB THREAT' (43). Usual priority level 1; 1.6% officer-initiated; average response time of citizen calls 37.3 min."
- },
- {
-  "id": "cat_ar",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'AR' (call_types.category = 'AR'): arrest out of service (officer busy with an arrest). 983 calls (0.2% of all), 1 call codes. Most common call_description values: 'ARREST OOS' (983). Usual priority level 2; 94.7% officer-initiated; average response time of citizen calls 23.4 min."
- },
- {
-  "id": "cat_w3",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'W3' (call_types.category = 'W3'): auto and larceny reports taken without a car. 817 calls (0.2% of all), 15 call codes. Most common call_description values: 'INV AUTO' (332), 'LARCENY REPORT' (162), 'MDP RPT' (80), 'B/E AUTO RPT' (55), 'UDAA RPT' (52), 'INV OTHER' (45). Usual priority level 4; 29.4% officer-initiated; average response time of citizen calls 7.6 min."
- },
- {
-  "id": "cat_93",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category '93' (call_types.category = '93'): prisoner transport and misc. details (not a citizen emergency). 670 calls (0.1% of all), 6 call codes. Most common call_description values: 'TRNSP PRISNR' (571), 'MISC DETAIL' (39), 'ARREST' (36), 'TRNSP-COMPLT' (12), 'TRNSP-PPTY' (11), 'TRNSP-WITNESS' (1). Usual priority level 2; 3.7% officer-initiated; average response time of citizen calls 86.6 min."
- },
- {
-  "id": "cat_rape",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'RAPE' (call_types.category = 'RAPE'): sexual assault. 573 calls (0.1% of all), 4 call codes. Most common call_description values: 'EXPOS'G I/P' (423), 'MOLEST JH-RPT' (77), 'MOLESTATION I/P' (64), 'EXPOS'G RPT/TCRU' (9). Usual priority level 2; 0.0% officer-initiated; average response time of citizen calls 49.3 min."
- },
- {
-  "id": "cat_special_detail",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'SPECIAL DETAIL' (call_types.category = 'SPECIAL DETAIL'): special details, station busy calls. 240 calls (0.1% of all), 6 call codes. Most common call_description values: 'SPECIAL DETAIL' (209), 'STA BZ SEE/SUPV' (19), 'CALL STA BUSY' (6), 'STA BZ-DESK' (3), 'STA BZ-MISC' (2), 'STA SECURITY' (1). Usual priority level 4; 20.0% officer-initiated; average response time of citizen calls 62.8 min."
- },
- {
-  "id": "cat_90",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category '90' (call_types.category = '90'): meet officer, VIP threat, officer in trouble. 186 calls (0.0% of all), 9 call codes. Most common call_description values: 'MEET OFFCR' (98), 'VIP THREAT I/P' (32), 'OFF N TRO-DETROI' (27), 'OFF N TRO OTHR' (14), 'OFF N TRO - MSP' (9), 'VIP THREAT J/H' (2). Usual priority level 1; 5.4% officer-initiated; average response time of citizen calls 11.4 min."
- },
- {
-  "id": "cat_w5",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'W5' (call_types.category = 'W5'): smoking violation. 28 calls (0.0% of all), 1 call codes. Most common call_description values: 'SMOKING VIOL' (28). Usual priority level 4; 78.6% officer-initiated; average response time of citizen calls 2.3 min."
- },
- {
-  "id": "cat_ss",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'SS' (call_types.category = 'SS'): subject stop. 22 calls (0.0% of all), 1 call codes. Most common call_description values: 'SUBJECT STOP' (22). Usual priority level 3; 100.0% officer-initiated; average response time of citizen calls n/a min."
- },
- {
-  "id": "cat_to",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'TO' (call_types.category = 'TO'): miscellaneous tow. 7 calls (0.0% of all), 1 call codes. Most common call_description values: 'MISC TOW' (7). Usual priority level 3; 57.1% officer-initiated; average response time of citizen calls 42.8 min."
- },
- {
-  "id": "cat_ra",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category 'RA' (call_types.category = 'RA'): narcotics/vice raid. 4 calls (0.0% of all), 1 call codes. Most common call_description values: 'NARCO/VICE RAID' (4). Usual priority level 2; 100.0% officer-initiated; average response time of citizen calls n/a min."
- },
- {
-  "id": "cat_99",
-  "table": "call_types",
-  "type": "value",
-  "text": "Call category '99' (call_types.category = '99'): youths congregating / loitering. 1 calls (0.0% of all), 1 call codes. Most common call_description values: 'YTHS CONG/LOITER' (1). Usual priority level 3; 0.0% officer-initiated; average response time of citizen calls n/a min."
- },
- {
-  "id": "disp_no_problem_found",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'NO PROBLEM FOUND': officers arrived and found nothing that needed police action. 48,190 calls. Most common categories with this outcome: 'SA' (19,106), 'INVESTIGATE PERSON' (7,302), 'DISORDERLY PERSON' (5,733), 'ASSAULT' (4,799)."
- },
- {
-  "id": "disp_handled_by_other",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'HANDLED BY OTHER': another unit or agency took over the call. 43,183 calls. Most common categories with this outcome: 'PRANK/OTHER' (36,690), 'INVESTIGATE PERSON' (2,604), 'ACCIDENT' (701), 'MEDICAL' (690)."
- },
- {
-  "id": "disp_inv___no_further_action",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'INV - NO FURTHER ACTION': investigated, no further police action needed. 35,104 calls. Most common categories with this outcome: 'FAMILY TROUBLE' (8,015), 'INVESTIGATE PERSON' (6,622), 'DISORDERLY PERSON' (4,834), 'ASSAULT' (3,716)."
- },
- {
-  "id": "disp_inv___further_action_taken",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'INV - FURTHER ACTION TAKEN': investigated and police took further action. 28,937 calls. Most common categories with this outcome: 'FAMILY TROUBLE' (7,726), 'INVESTIGATE PERSON' (5,194), 'DISORDERLY PERSON' (3,796), 'ASSAULT' (2,911)."
- },
- {
-  "id": "disp_report",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'REPORT': a police report was written. 20,357 calls. Most common categories with this outcome: 'FAMILY TROUBLE' (5,660), 'ASSAULT' (3,208), 'INVESTIGATE PERSON' (2,188), 'BURGLARY' (1,886)."
- },
- {
-  "id": "disp_ticket_issued",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'TICKET ISSUED': a traffic or ordinance ticket was issued. 19,188 calls. Most common categories with this outcome: 'TS' (9,904), 'T' (5,447), 'TRAFFIC' (1,739), 'TI' (592)."
- },
- {
-  "id": "disp_ncf",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'NCF': short source code, not documented (commonly read as no crime found). 7,265 calls. Most common categories with this outcome: 'FAMILY TROUBLE' (2,414), 'INVESTIGATE PERSON' (1,518), 'ASSAULT' (970), 'DISORDERLY PERSON' (499)."
- },
- {
-  "id": "disp_adv",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'ADV': caller advised. 7,161 calls. Most common categories with this outcome: 'TS' (3,785), 'T' (1,916), 'SI' (339), 'OTHER' (194)."
- },
- {
-  "id": "disp_detail_completed",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'DETAIL COMPLETED': a special detail/assignment was completed. 6,040 calls. Most common categories with this outcome: 'OTHER' (4,803), 'W8' (331), 'TRAFFIC' (264), 'SI' (204)."
- },
- {
-  "id": "disp_arrest",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'ARREST': someone was arrested. 5,398 calls. Most common categories with this outcome: 'FAMILY TROUBLE' (1,412), 'AR' (809), 'SI' (487), 'INVESTIGATE PERSON' (453)."
- },
- {
-  "id": "disp_imp",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'IMP': vehicle impounded. 4,705 calls. Most common categories with this outcome: 'TS' (1,991), 'T' (1,030), 'ACCIDENT' (357), 'TI' (353)."
- },
- {
-  "id": "disp_ac1",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'AC1': accident report code 1. 4,511 calls. Most common categories with this outcome: 'ACCIDENT' (4,096), 'W8' (86), 'SI' (72), 'ASSAULT' (65)."
- },
- {
-  "id": "disp_nsa",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'NSA': short source code, not documented. 4,362 calls. Most common categories with this outcome: 'INVESTIGATE PERSON' (2,257), 'FAMILY TROUBLE' (857), 'ASSAULT' (371), 'DISORDERLY PERSON' (277)."
- },
- {
-  "id": "disp_false_alarm___residence",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'FALSE ALARM - RESIDENCE': false alarm at a home. 3,720 calls. Most common categories with this outcome: 'ALARM' (3,560), 'BURGLARY' (86), 'INVESTIGATE PERSON' (27), 'SI' (10)."
- },
- {
-  "id": "disp_msg",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'MSG': message delivered. 3,699 calls. Most common categories with this outcome: 'TRAFFIC' (878), 'DISORDERLY PERSON' (607), 'INVESTIGATE PERSON' (550), 'ACCIDENT' (302)."
- },
- {
-  "id": "disp_trp",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'TRP': person transported. 3,536 calls. Most common categories with this outcome: 'MEDICAL' (1,099), 'FAMILY TROUBLE' (650), 'INVESTIGATE PERSON' (403), 'SI' (269)."
- },
- {
-  "id": "disp_cancelled_by_caller",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'CANCELLED BY CALLER': the caller cancelled the call. 2,871 calls. Most common categories with this outcome: 'DISORDERLY PERSON' (628), 'INVESTIGATE PERSON' (578), 'FAMILY TROUBLE' (495), 'ACCIDENT' (261)."
- },
- {
-  "id": "disp_assist",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'ASSIST': officers assisted (another unit, agency or citizen). 2,850 calls. Most common categories with this outcome: 'OTHER' (595), 'SI' (474), 'INVESTIGATE PERSON' (300), 'ASSAULT' (263)."
- },
- {
-  "id": "disp_warning_given",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'WARNING GIVEN': a warning instead of a ticket. 2,600 calls. Most common categories with this outcome: 'TRAFFIC' (2,574), 'OTHER' (8), 'W3' (7), 'INVESTIGATE PERSON' (4)."
- },
- {
-  "id": "disp_false_alarm___business",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'FALSE ALARM - BUSINESS': false alarm at a business. 2,503 calls. Most common categories with this outcome: 'ALARM' (2,321), 'BURGLARY' (54), 'SI' (37), 'INVESTIGATE PERSON' (33)."
- },
- {
-  "id": "disp_unk",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'UNK': unknown outcome. 2,216 calls. Most common categories with this outcome: 'SI' (405), 'FAMILY TROUBLE' (272), 'ASSAULT' (212), 'TS' (193)."
- },
- {
-  "id": "disp_false_alarm___other",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'FALSE ALARM - OTHER': false alarm, other place. 1,834 calls. Most common categories with this outcome: 'ALARM' (902), 'OTHER' (875), 'W8' (23), 'INVESTIGATE PERSON' (10)."
- },
- {
-  "id": "disp_recov_stolen_auto",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'RECOV STOLEN AUTO': a stolen vehicle was recovered. 1,741 calls. Most common categories with this outcome: 'AUTO THEFT' (1,011), 'SI' (146), 'TI' (138), 'INVESTIGATE PERSON' (129)."
- },
- {
-  "id": "disp_inv_susp_and_released",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'INV SUSP AND RELEASED': a suspect was investigated and released. 825 calls. Most common categories with this outcome: 'INVESTIGATE PERSON' (561), 'SI' (62), 'W3' (60), 'DISORDERLY PERSON' (41)."
- },
- {
-  "id": "disp_utc",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'UTC': unable to contact / locate. 776 calls. Most common categories with this outcome: 'DISORDERLY PERSON' (181), 'ACCIDENT' (139), 'FAMILY TROUBLE' (135), 'INVESTIGATE PERSON' (118)."
- },
- {
-  "id": "disp_nar",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'NAR': short source code, not documented. 634 calls. Most common categories with this outcome: 'OTHER' (215), 'INVESTIGATE PERSON' (114), 'W3' (89), 'W8' (85)."
- },
- {
-  "id": "disp_ac2",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'AC2': accident report code 2. 576 calls. Most common categories with this outcome: 'ACCIDENT' (466), 'W8' (57), 'SI' (13), 'TI' (9)."
- },
- {
-  "id": "disp_can",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'CAN': cancelled. 388 calls. Most common categories with this outcome: 'DISORDERLY PERSON' (71), 'INVESTIGATE PERSON' (69), 'FAMILY TROUBLE' (52), 'TRAFFIC' (38)."
- },
- {
-  "id": "disp_dup",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'DUP': duplicate of another call. 134 calls. Most common categories with this outcome: 'ACCIDENT' (30), 'ASSAULT' (23), 'INVESTIGATE PERSON' (18), 'MEDICAL' (11)."
- },
- {
-  "id": "disp_cancelled_by_dispatch",
-  "table": "call_dispositions",
-  "type": "value",
-  "text": "Outcome call_dispositions.disposition = 'CANCELLED BY DISPATCH': the dispatcher cancelled the call. 117 calls. Most common categories with this outcome: 'OTHER' (37), 'INVESTIGATE PERSON' (26), 'ACCIDENT' (10), 'W3' (7)."
- },
- {
-  "id": "precinct_3",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 3 (police precinct number 3): 57,919 calls, 12 scout car areas: '309', '306', '312', '311', '305', '302', '310', '308', '303', '304', '307', '301'. Busiest area '309' (11,930 calls). Average priority 1 response 12.7 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '3'."
- },
- {
-  "id": "precinct_9",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 9 (police precinct number 9): 41,431 calls, 11 scout car areas: '901', '907', '909', '906', '902', '910', '903', '905', '911', '908', '904'. Busiest area '901' (6,690 calls). Average priority 1 response 17.0 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '9'."
- },
- {
-  "id": "precinct_8",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 8 (police precinct number 8): 39,741 calls, 14 scout car areas: '801', '806', '808', '812', '803', '814', '805', '802', '804', '807', '811', '810', '813', '809'. Busiest area '801' (4,283 calls). Average priority 1 response 16.0 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '8'."
- },
- {
-  "id": "precinct_12",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 12 (police precinct number 12): 35,986 calls, 12 scout car areas: '1206', '1208', '1210', '1207', '1201', '1212', '1205', '1209', '1211', '1203', '1202', '1204'. Busiest area '1206' (4,480 calls). Average priority 1 response 16.0 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '12'."
- },
- {
-  "id": "precinct_6",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 6 (police precinct number 6): 33,934 calls, 12 scout car areas: '612', '610', '607', '611', '605', '606', '609', '608', '604', '603', '601', '602'. Busiest area '612' (5,194 calls). Average priority 1 response 15.5 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '6'."
- },
- {
-  "id": "precinct_2",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 2 (police precinct number 2): 31,761 calls, 10 scout car areas: '207', '202', '208', '201', '205', '204', '210', '203', '209', '206'. Busiest area '207' (4,942 calls). Average priority 1 response 13.4 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '2'."
- },
- {
-  "id": "precinct_11",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 11 (police precinct number 11): 31,748 calls, 12 scout car areas: '1111', '1102', '1101', '1104', '1109', '1112', '1105', '1103', '1108', '1107', '1110', '1106'. Busiest area '1111' (3,818 calls). Average priority 1 response 13.5 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '11'."
- },
- {
-  "id": "precinct_5",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 5 (police precinct number 5): 29,161 calls, 12 scout car areas: '505', '504', '501', '503', '512', '502', '506', '507', '510', '509', '508', '511'. Busiest area '505' (3,766 calls). Average priority 1 response 16.1 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '5'."
- },
- {
-  "id": "precinct_7",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 7 (police precinct number 7): 28,812 calls, 12 scout car areas: '711', '705', '709', '710', '708', '706', '707', '701', '704', '703', '702', '712'. Busiest area '711' (4,391 calls). Average priority 1 response 14.3 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '7'."
- },
- {
-  "id": "precinct_10",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 10 (police precinct number 10): 27,916 calls, 9 scout car areas: '1005', '1003', '1002', '1001', '1008', '1006', '1007', '1004', '1009'. Busiest area '1005' (5,280 calls). Average priority 1 response 15.6 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '10'."
- },
- {
-  "id": "precinct_4",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 4 (police precinct number 4): 27,088 calls, 15 scout car areas: '409', '408', '407', '410', '415', '405', '411', '414', '406', '404', '403', '412', '401', '402', '413'. Busiest area '409' (3,807 calls). Average priority 1 response 15.6 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '4'."
- },
- {
-  "id": "precinct_16",
-  "table": "locations",
-  "type": "value",
-  "text": "Precinct 16 (police precinct number 16): 5,095 calls, 1 scout car areas: '1601'. Busiest area '1601' (5,095 calls). Average priority 1 response 9.5 min. Filter: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '16'."
- },
- {
-  "id": "priority_1",
-  "table": "emergency_calls",
-  "type": "value",
-  "text": "Priority 1 (most urgent: life in danger, crime in progress (shooting, assault in progress, robbery in progress)): priority BETWEEN 10 AND 19, 42,442 calls (9.1%). Raw codes: 10 (38,438), 11 (3,523), 13 (463), 14 (18). Top categories: 'FAMILY TROUBLE', 'ASSAULT', 'ACCIDENT', 'BURGLARY', 'ALARM'. Average response time of citizen calls 15.2 min. In Russian: приоритет 1."
- },
- {
-  "id": "priority_2",
-  "table": "emergency_calls",
-  "type": "value",
-  "text": "Priority 2 (urgent but not life-threatening): priority BETWEEN 20 AND 29, 59,103 calls (12.7%). Raw codes: 20 (55,531), 21 (2,187), 22 (1,385). Top categories: 'INVESTIGATE PERSON', 'ASSAULT', 'ACCIDENT', 'ALARM', 'FAMILY TROUBLE'. Average response time of citizen calls 49.0 min. In Russian: приоритет 2."
- },
- {
-  "id": "priority_3",
-  "table": "emergency_calls",
-  "type": "value",
-  "text": "Priority 3 (routine calls that need a car (reports, disturbances, alarms)): priority BETWEEN 30 AND 39, 177,254 calls (38.0%). Raw codes: 30 (141,666), 31 (24,096), 32 (434), 33 (15), 34 (14), 35 (8,784), 36 (194), 37 (2,051). Top categories: 'PRANK/OTHER', 'SA', 'TS', 'DISORDERLY PERSON', 'INVESTIGATE PERSON'. Average response time of citizen calls 71.7 min. In Russian: приоритет 3."
- },
- {
-  "id": "priority_4",
-  "table": "emergency_calls",
-  "type": "value",
-  "text": "Priority 4 (low priority calls that can wait): priority BETWEEN 40 AND 49, 8,285 calls (1.8%). Raw codes: 40 (8,236), 41 (5), 42 (22), 43 (4), 44 (5), 45 (12), 46 (1). Top categories: 'AUTO THEFT', 'W8', 'LARCENY', 'BURGLARY', 'W3'. Average response time of citizen calls 40.1 min. In Russian: приоритет 4."
- },
- {
-  "id": "priority_5",
-  "table": "emergency_calls",
-  "type": "value",
-  "text": "Priority 5 (lowest: usually no car is sent (hang ups, prank calls, call back desk)): priority BETWEEN 50 AND 59, 179,017 calls (38.4%). Raw codes: 50 (179,017). Top categories: 'PRANK/OTHER', 'DISORDERLY PERSON', 'AUTO THEFT', 'ANIMAL', 'ACCIDENT'. Average response time of citizen calls 6.7 min. In Russian: приоритет 5."
- },
- {
-  "id": "agency_dpd",
-  "table": "emergency_calls",
-  "type": "value",
-  "text": "Agency 'DPD' = Detroit Police Department, the main city police: 439,862 calls (94.4%), 1617 units with primary_agency = 'DPD'. Top categories: 'PRANK/OTHER', 'FAMILY TROUBLE', 'INVESTIGATE PERSON', 'SA'. Filter: c.agency = 'DPD'."
- },
- {
-  "id": "agency_wspd",
-  "table": "emergency_calls",
-  "type": "value",
-  "text": "Agency 'WSPD' = Wayne State University Police (university campus and Midtown): 21,131 calls (4.5%), 85 units with primary_agency = 'WSPD'. Top categories: 'OTHER', 'TRAFFIC', 'INVESTIGATE PERSON', 'W8'. Filter: c.agency = 'WSPD'."
- },
- {
-  "id": "agency_hpp",
-  "table": "emergency_calls",
-  "type": "value",
-  "text": "Agency 'HPP' = Highland Park Police (a small separate city inside Detroit): 5,108 calls (1.1%), 47 units with primary_agency = 'HPP'. Top categories: 'PRANK/OTHER', 'INVESTIGATE PERSON', 'DISORDERLY PERSON', 'FAMILY TROUBLE'. Filter: c.agency = 'HPP'."
- },
- {
-  "id": "view_v_response_by_precinct",
-  "table": "v_response_by_precinct",
-  "type": "view",
-  "text": "View v_response_by_precinct(precinct_sca, priority_level, calls, avg_dispatch_min, avg_travel_min, avg_response_min): response times of citizen calls with a response time, per scout car area and priority level 1-5 (552 rows). Use for 'slowest/fastest area for priority N' questions; add calls >= 50."
- },
- {
-  "id": "view_v_calls_by_hour_weekday",
-  "table": "v_calls_by_hour_weekday",
-  "type": "view",
-  "text": "View v_calls_by_hour_weekday(day_of_week, day_num, call_hour, calls): number of all calls per weekday and hour (168 rows; day_num 1 = Sunday ... 7 = Saturday). Use for heatmaps and peak weekday-hour questions; ORDER BY day_num, call_hour."
- },
- {
-  "id": "view_v_outcome_by_category",
-  "table": "v_outcome_by_category",
-  "type": "view",
-  "text": "View v_outcome_by_category(category, disposition, calls): how calls of each category ended (only calls with an outcome). Share of an outcome: calls / SUM(calls) OVER (PARTITION BY category)."
- },
- {
-  "id": "view_v_repeat_addresses",
-  "table": "v_repeat_addresses",
-  "type": "view",
-  "text": "View v_repeat_addresses(address_id, incident_address, calls): number of citizen calls (officer_initiated = 0) per address. Use for hotspot and repeat-caller questions."
- },
- {
-  "id": "col_dispatch_shifts_shift_id",
-  "table": "dispatch_shifts",
-  "type": "column",
-  "text": "dispatch_shifts.shift_id INT, primary key: one row per calendar date + hour. emergency_calls.shift_id points here. Average calls per hour slot = COUNT(*) / COUNT(DISTINCT c.shift_id)."
- },
- {
-  "id": "col_call_types_call_code",
-  "table": "call_types",
-  "type": "column",
-  "text": "call_types.call_code VARCHAR(30), primary key: numeric dispatch code of the call type (293 codes). Several codes belong to one category; call_description in emergency_calls is the text of the code."
- },
- {
-  "id": "col_call_dispositions_id",
-  "table": "call_dispositions",
-  "type": "column",
-  "text": "call_dispositions.disposition_id INT, primary key (surrogate). One row per call that has an outcome or a unit; join by call_no."
- },
- {
-  "id": "col_response_metrics_id",
-  "table": "response_metrics",
-  "type": "column",
-  "text": "response_metrics.metric_id INT, primary key (surrogate); response_metrics.call_no is UNIQUE and a foreign key to emergency_calls (1:1)."
- },
- {
-  "id": "col_responding_units_id",
-  "table": "responding_units",
-  "type": "column",
-  "text": "responding_units.unit_id INT, primary key; call_dispositions.unit_id points here."
- },
- {
-  "id": "col_incident_addresses_id",
-  "table": "incident_addresses",
-  "type": "column",
-  "text": "incident_addresses.address_id INT, primary key; locations.address_id points here. 56,494 addresses; the most called: '11000 MANNING ST DET', '3000 E GRAND BLVD DET'."
+  "id": "rule_not_in_data",
+  "table": "all",
+  "type": "rule",
+  "text": "What the database does NOT contain: no caller names, phone numbers or personal data; no victim or suspect information; no crime outcomes in court; no weather, population, income or census data; no data before 2016-01-01 or after 2016-06-28; no other cities; no fire department or EMS response times (only police); no officer names (only unit codes); no costs or budgets. Questions about these are out of scope and must be answered with an explanation, not with a guessed query. Predictions ('how many calls will there be in July') can only be answered by showing the historical trend."
  }
 ]

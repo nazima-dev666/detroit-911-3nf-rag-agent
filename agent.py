@@ -248,12 +248,11 @@ def db_status() -> tuple[bool, str]:
 # ---------------------------------------------------------------- Chroma RAG
 _rag = None
 _rag_lock = threading.Lock()
-ALWAYS_TYPES = ("table", "rule", "view")          # short notes that are always given to Gemini
+ALWAYS_TYPES = ("table", "rule")          # short notes that are always given to Gemini
 
 
 def _rag_files():
     d = json.load(open(BASE / "rag/schema_descriptions.json", encoding="utf-8"))
-    d = [x for x in d if x["id"] != "obj_procedures"]       # the agent runs SELECT/WITH only, no CALL
     e = json.load(open(BASE / "rag/sql_examples.json", encoding="utf-8"))
     return d, e
 
@@ -289,7 +288,7 @@ def rag():
 
 
 def retrieve(question: str, k_schema: int = 10, k_examples: int = 6) -> dict:
-    """All table/rule/view notes + the column and value notes closest to the question + the closest solved examples."""
+    """All table and rule notes + the column notes closest to the question + the closest solved examples."""
     schema, examples, by_id, always = rag()
     s = schema.query(query_texts=[question], n_results=k_schema,
                      where={"type": {"$nin": list(ALWAYS_TYPES)}})
@@ -365,7 +364,7 @@ def gemini(prompt: str, json_mode: bool = False) -> str:
 PLAN_PROMPT = """You are the data analyst behind "911 Planner", a read-only assistant for the Detroit 911 calls database
 (Detroit Police calls for service, 2016-01-01 to 2016-06-28, MySQL 8). The user may write in English or Russian.
 
-Database notes (tables, columns, values, rules) found for this question:
+Database notes (tables, columns, rules) found for this question:
 {schema}
 
 Verified examples of questions and their SQL (use the same joins, filters and style):
@@ -389,17 +388,19 @@ Decide what kind of question this is and return JSON with these fields:
    out_of_scope say what is missing and suggest 1-2 close questions the data CAN answer.
 
 SQL rules:
-- Use only tables, views and columns from the notes. Follow the join paths from the notes.
+- Use only tables and columns from the notes. Follow the join paths from the notes.
 - Date and hour are in dispatch_shifts; category is in call_types; address in incident_addresses via locations.
 - Priority 1 = priority BETWEEN 10 AND 19 (2 = 20-29 ...); priority level = FLOOR(priority / 10).
 - Response time = response_metrics.tot_response_time, with c.officer_initiated = 0 AND m.tot_response_time > 0.
   For an average of any time column keep only rows where that column > 0. But when the same query also counts
   calls (calls column, "most calls"), do NOT filter in WHERE: count all calls and average with
   AVG(NULLIF(col, 0)) or AVG(CASE WHEN ... THEN col END), so the call count stays complete.
+  Exception: when the query splits the response time into parts (intake, dispatch, travel), use the same calls for
+  every part: WHERE m.tot_response_time > 0 and plain AVG(col). A part equal to 0 is real there (sent at once).
 - "Precinct" (Russian "участок", "отделение") = the precinct NUMBER: LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2).
   "Area", "scout car area", "zone", "district" (Russian "район", "зона") = l.precinct_sca itself.
 - Category, disposition and address values are UPPER CASE and must be spelled exactly as in the notes. Map the
-  user's words with the synonym note (theft = 'LARCENY', domestic = 'FAMILY TROUBLE', traffic stop = IN ('TS','T')).
+  user's words with the note on user words (theft = 'LARCENY', domestic = 'FAMILY TROUBLE', traffic stop = IN ('TS','T')).
 - Give columns short snake_case English aliases (calls, avg_response_min, pct_calls). ROUND averages and percents to 1.
 - "Which X has the most/least ..." -> ORDER BY with LIMIT 10 (a ranked list) unless the user asks for one or a
   number. For rankings of averages add HAVING COUNT(*) >= 50. Never return more than 500 rows; lists of single

@@ -1,1549 +1,212 @@
 [
-  {
-    "id": "q01",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "Which 10 police precincts (scout car areas) have the slowest average response time for priority 1 emergencies?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min\nFROM emergency_calls c\nJOIN locations l ON l.location_id = c.location_id\nJOIN response_metrics m ON m.call_no = c.call_no\nWHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0 AND l.precinct_sca IS NOT NULL\nGROUP BY l.precinct_sca\nHAVING COUNT(*) >= 50\nORDER BY avg_response_min DESC, l.precinct_sca\nLIMIT 10"
-  },
-  {
-    "id": "q02",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What is the average intake, dispatch, travel and total response time for each priority level?",
-    "sql": "SELECT FLOOR(c.priority / 10) AS priority_level, COUNT(*) AS calls,\n       ROUND(AVG(m.intake_time), 1) AS avg_intake_min, ROUND(AVG(m.dispatch_time), 1) AS avg_dispatch_min,\n       ROUND(AVG(m.travel_time), 1) AS avg_travel_min, ROUND(AVG(m.tot_response_time), 1) AS avg_total_response_min\nFROM emergency_calls c\nJOIN response_metrics m ON m.call_no = c.call_no\nWHERE c.officer_initiated = 0 AND m.tot_response_time > 0\nGROUP BY priority_level\nORDER BY priority_level"
-  },
-  {
-    "id": "q03",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "How many priority 1 calls took longer than 30 minutes to get a response, by month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS slow_priority1_calls\nFROM emergency_calls c\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nJOIN response_metrics m ON m.call_no = c.call_no\nWHERE c.priority BETWEEN 10 AND 19 AND m.tot_response_time > 30\nGROUP BY month\nORDER BY month"
-  },
-  {
-    "id": "q04",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "How many 911 calls are received in each hour of the day?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS calls\nFROM emergency_calls c\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nGROUP BY s.call_hour\nORDER BY s.call_hour"
-  },
-  {
-    "id": "q05",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "Which day of the week has the most calls that were not initiated by officers?",
-    "sql": "SELECT DAYNAME(s.call_date) AS day_of_week, COUNT(*) AS calls\nFROM emergency_calls c\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nWHERE c.officer_initiated = 0\nGROUP BY day_of_week\nORDER BY calls DESC"
-  },
-  {
-    "id": "q06",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "What are the 5 busiest date-hour slots in the dataset?",
-    "sql": "SELECT s.call_date, s.call_hour, COUNT(*) AS calls\nFROM emergency_calls c\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nGROUP BY s.shift_id, s.call_date, s.call_hour\nORDER BY calls DESC\nLIMIT 5"
-  },
-  {
-    "id": "q07",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "How does the number of assault calls change by hour of the day?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS assault_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nWHERE t.category = 'ASSAULT'\nGROUP BY s.call_hour\nORDER BY s.call_hour"
-  },
-  {
-    "id": "q08",
-    "topic": "types",
-    "business_problem": "BP3",
-    "question": "Which call categories most often end with 'NO PROBLEM FOUND'?",
-    "sql": "SELECT t.category, COUNT(*) AS calls_with_outcome,\n       SUM(d.disposition = 'NO PROBLEM FOUND') AS no_problem_found,\n       ROUND(100 * SUM(d.disposition = 'NO PROBLEM FOUND') / COUNT(*), 1) AS pct_no_problem\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN call_dispositions d ON d.call_no = c.call_no\nWHERE d.disposition IS NOT NULL\nGROUP BY t.category\nHAVING COUNT(*) >= 500\nORDER BY pct_no_problem DESC\nLIMIT 10"
-  },
-  {
-    "id": "q09",
-    "topic": "types",
-    "business_problem": "BP3",
-    "question": "What are the 10 most common call categories and what share of all calls does each have?",
-    "sql": "SELECT t.category, COUNT(*) AS calls,\n       ROUND(100 * COUNT(*) / (SELECT COUNT(*) FROM emergency_calls), 1) AS pct_of_all_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nGROUP BY t.category\nORDER BY calls DESC\nLIMIT 10"
-  },
-  {
-    "id": "q10",
-    "topic": "types",
-    "business_problem": "BP3",
-    "question": "How many calls ended in an arrest for each call category?",
-    "sql": "SELECT t.category, COUNT(*) AS arrests\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN call_dispositions d ON d.call_no = c.call_no\nWHERE d.disposition = 'ARREST'\nGROUP BY t.category\nORDER BY arrests DESC\nLIMIT 10"
-  },
-  {
-    "id": "q11",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "Which 10 addresses generated the most 911 calls?",
-    "sql": "SELECT a.incident_address, COUNT(*) AS calls\nFROM emergency_calls c\nJOIN locations l ON l.location_id = c.location_id\nJOIN incident_addresses a ON a.address_id = l.address_id\nWHERE c.officer_initiated = 0\nGROUP BY a.address_id, a.incident_address\nORDER BY calls DESC\nLIMIT 10"
-  },
-  {
-    "id": "q12",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "Which addresses had the most family trouble calls?",
-    "sql": "SELECT a.incident_address, COUNT(*) AS family_trouble_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN locations l ON l.location_id = c.location_id\nJOIN incident_addresses a ON a.address_id = l.address_id\nWHERE t.category = 'FAMILY TROUBLE'\nGROUP BY a.address_id, a.incident_address\nORDER BY family_trouble_calls DESC\nLIMIT 10"
-  },
-  {
-    "id": "q13",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "Which 10 responding units handled the most calls and how long did they spend on scene on average?",
-    "sql": "SELECT u.unit_code, u.primary_agency, COUNT(*) AS calls_handled, ROUND(AVG(NULLIF(m.time_on_scene, 0)), 1) AS avg_time_on_scene_min\nFROM call_dispositions d\nJOIN responding_units u ON u.unit_id = d.unit_id\nJOIN response_metrics m ON m.call_no = d.call_no\nGROUP BY u.unit_id, u.unit_code, u.primary_agency\nORDER BY calls_handled DESC\nLIMIT 10"
-  },
-  {
-    "id": "q14",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "How many calls did each agency handle and what share were officer-initiated?",
-    "sql": "SELECT c.agency, COUNT(*) AS calls, ROUND(100 * AVG(c.officer_initiated), 1) AS pct_officer_initiated\nFROM emergency_calls c\nGROUP BY c.agency\nORDER BY calls DESC"
-  },
-  {
-    "id": "q15",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What is the average total response time for burglary calls in March 2016?",
-    "sql": "SELECT COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nJOIN response_metrics m ON m.call_no = c.call_no\nWHERE t.category = 'BURGLARY' AND s.call_date BETWEEN '2016-03-01' AND '2016-03-31' AND m.tot_response_time > 0"
-  },
-  {
-    "id": "e001",
-    "topic": "overview",
-    "business_problem": "BP2",
-    "question": "How many 911 calls are in the database in total?",
-    "sql": "SELECT COUNT(*) AS calls FROM emergency_calls c"
-  },
-  {
-    "id": "e002",
-    "topic": "overview",
-    "business_problem": "BP12",
-    "question": "What period does the data cover? Show the first and last date and the number of days.",
-    "sql": "SELECT MIN(call_date) AS first_date, MAX(call_date) AS last_date, COUNT(DISTINCT call_date) AS days FROM dispatch_shifts"
-  },
-  {
-    "id": "e003",
-    "topic": "overview",
-    "business_problem": "BP2",
-    "question": "How many calls are received on an average day?",
-    "sql": "SELECT ROUND(COUNT(*) / COUNT(DISTINCT s.call_date), 1) AS avg_calls_per_day FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id"
-  },
-  {
-    "id": "e004",
-    "topic": "overview",
-    "business_problem": "BP13",
-    "question": "How many calls were there in each month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e005",
-    "topic": "overview",
-    "business_problem": "BP11",
-    "question": "What share of calls came from citizens and what share were started by officers?",
-    "sql": "SELECT IF(c.officer_initiated = 1, 'officer-initiated', 'citizen call') AS call_source, COUNT(*) AS calls, ROUND(100 * COUNT(*) / (SELECT COUNT(*) FROM emergency_calls), 1) AS pct_calls FROM emergency_calls c GROUP BY call_source ORDER BY calls DESC"
-  },
-  {
-    "id": "e006",
-    "topic": "overview",
-    "business_problem": "BP12",
-    "question": "How many tables, addresses, precinct areas, units and call types are in the database?",
-    "sql": "SELECT (SELECT COUNT(*) FROM emergency_calls) AS calls, (SELECT COUNT(*) FROM incident_addresses) AS addresses, (SELECT COUNT(DISTINCT precinct_sca) FROM locations) AS precinct_areas, (SELECT COUNT(*) FROM responding_units) AS units, (SELECT COUNT(*) FROM call_types) AS call_codes, (SELECT COUNT(DISTINCT category) FROM call_types) AS categories"
-  },
-  {
-    "id": "e007",
-    "topic": "overview",
-    "business_problem": "BP5",
-    "question": "How many calls came through each dispatch source (first letter of the call number)?",
-    "sql": "SELECT LEFT(c.call_no, 1) AS source_letter, COUNT(*) AS calls FROM emergency_calls c GROUP BY source_letter ORDER BY calls DESC"
-  },
-  {
-    "id": "e008",
-    "topic": "overview",
-    "business_problem": "BP2",
-    "question": "Which single day had the most calls?",
-    "sql": "SELECT s.call_date, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY s.call_date ORDER BY calls DESC, s.call_date LIMIT 1"
-  },
-  {
-    "id": "e009",
-    "topic": "overview",
-    "business_problem": "BP2",
-    "question": "Which 5 days had the fewest calls?",
-    "sql": "SELECT s.call_date, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY s.call_date ORDER BY calls ASC, s.call_date LIMIT 5"
-  },
-  {
-    "id": "e010",
-    "topic": "overview",
-    "business_problem": "BP2",
-    "question": "How many calls were there on New Year's Day 2016?",
-    "sql": "SELECT COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE s.call_date = '2016-01-01'"
-  },
-  {
-    "id": "e011",
-    "topic": "overview",
-    "business_problem": "BP2",
-    "question": "How many calls were received per week? Show the weekly totals.",
-    "sql": "SELECT MIN(s.call_date) AS week_start, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY FLOOR(DATEDIFF(s.call_date, '2016-01-04') / 7) ORDER BY week_start"
-  },
-  {
-    "id": "e012",
-    "topic": "overview",
-    "business_problem": "BP2",
-    "question": "Show the number of calls per day in May 2016.",
-    "sql": "SELECT s.call_date, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE s.call_date BETWEEN '2016-05-01' AND '2016-05-31' GROUP BY s.call_date ORDER BY s.call_date"
-  },
-  {
-    "id": "e013",
-    "topic": "overview",
-    "business_problem": "BP13",
-    "question": "Compare the number of calls in the first quarter and the second quarter of 2016.",
-    "sql": "SELECT QUARTER(s.call_date) AS quarter, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY quarter ORDER BY quarter"
-  },
-  {
-    "id": "e014",
-    "topic": "overview",
-    "business_problem": "BP13",
-    "question": "How did the number of calls change from month to month, in percent?",
-    "sql": "WITH m AS (SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY month) SELECT month, calls, ROUND(100 * (calls - LAG(calls) OVER (ORDER BY month)) / LAG(calls) OVER (ORDER BY month), 1) AS pct_change FROM m ORDER BY month"
-  },
-  {
-    "id": "e020",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "What is the busiest hour of the day for 911 calls?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY s.call_hour ORDER BY calls DESC LIMIT 1"
-  },
-  {
-    "id": "e021",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "What is the quietest hour of the day?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY s.call_hour ORDER BY calls ASC LIMIT 1"
-  },
-  {
-    "id": "e022",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "How many calls happen on weekends compared to weekdays, per day on average?",
-    "sql": "SELECT IF(DAYOFWEEK(s.call_date) IN (1, 7), 'weekend', 'weekday') AS day_type, COUNT(*) AS calls, COUNT(DISTINCT s.call_date) AS days, ROUND(COUNT(*) / COUNT(DISTINCT s.call_date), 1) AS avg_calls_per_day FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY day_type"
-  },
-  {
-    "id": "e023",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "How many calls are there in each shift: morning (6-13), afternoon (14-21) and night (22-5)?",
-    "sql": "SELECT CASE WHEN s.call_hour BETWEEN 6 AND 13 THEN 'Morning' WHEN s.call_hour BETWEEN 14 AND 21 THEN 'Afternoon' ELSE 'Night' END AS shift_period, COUNT(*) AS calls, ROUND(100 * COUNT(*) / (SELECT COUNT(*) FROM emergency_calls), 1) AS pct_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY shift_period ORDER BY calls DESC"
-  },
-  {
-    "id": "e024",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "Show the number of calls for every day of the week and hour of the day (a heatmap).",
-    "sql": "SELECT day_of_week, call_hour, calls FROM v_calls_by_hour_weekday ORDER BY day_num, call_hour"
-  },
-  {
-    "id": "e025",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "Which weekday and hour combination is the busiest?",
-    "sql": "SELECT day_of_week, call_hour, calls FROM v_calls_by_hour_weekday ORDER BY calls DESC LIMIT 5"
-  },
-  {
-    "id": "e026",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "How many calls does each day of the week get on average?",
-    "sql": "SELECT DAYNAME(s.call_date) AS day_of_week, COUNT(*) AS calls, COUNT(DISTINCT s.call_date) AS days, ROUND(COUNT(*) / COUNT(DISTINCT s.call_date), 1) AS avg_calls_per_day FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY day_of_week, DAYOFWEEK(s.call_date) ORDER BY DAYOFWEEK(s.call_date)"
-  },
-  {
-    "id": "e027",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "How many calls arrive between midnight and 6 AM on weekends?",
-    "sql": "SELECT COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE s.call_hour < 6 AND DAYOFWEEK(s.call_date) IN (1, 7)"
-  },
-  {
-    "id": "e028",
-    "topic": "time",
-    "business_problem": "BP7",
-    "question": "At what hour do family trouble calls peak?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS family_trouble_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'FAMILY TROUBLE' GROUP BY s.call_hour ORDER BY family_trouble_calls DESC LIMIT 1"
-  },
-  {
-    "id": "e029",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "How many burglary calls are there in each hour of the day?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS burglary_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'BURGLARY' GROUP BY s.call_hour ORDER BY s.call_hour"
-  },
-  {
-    "id": "e030",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "Which call categories are most common at night (22:00-05:59)?",
-    "sql": "SELECT t.category, COUNT(*) AS night_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE (s.call_hour >= 22 OR s.call_hour < 6) AND c.officer_initiated = 0 GROUP BY t.category ORDER BY night_calls DESC LIMIT 10"
-  },
-  {
-    "id": "e031",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "How many calls were received in each minute-exact time slot? Show the 5 most common exact call times.",
-    "sql": "SELECT c.call_time, COUNT(*) AS calls FROM emergency_calls c GROUP BY c.call_time ORDER BY calls DESC, c.call_time LIMIT 5"
-  },
-  {
-    "id": "e032",
-    "topic": "time",
-    "business_problem": "BP1",
-    "question": "How many priority 1 calls arrive in each hour of the day?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS priority1_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE c.priority BETWEEN 10 AND 19 GROUP BY s.call_hour ORDER BY s.call_hour"
-  },
-  {
-    "id": "e033",
-    "topic": "time",
-    "business_problem": "BP6",
-    "question": "Compare the number of calls on each weekday for assault and burglary.",
-    "sql": "SELECT DAYNAME(s.call_date) AS day_of_week, SUM(t.category = 'ASSAULT') AS assault_calls, SUM(t.category = 'BURGLARY') AS burglary_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code GROUP BY day_of_week, DAYOFWEEK(s.call_date) ORDER BY DAYOFWEEK(s.call_date)"
-  },
-  {
-    "id": "e034",
-    "topic": "time",
-    "business_problem": "BP13",
-    "question": "How many calls were there each month for the 5 most common categories?",
-    "sql": "WITH ranked AS (SELECT t.category, RANK() OVER (ORDER BY COUNT(*) DESC) AS rk FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code GROUP BY t.category), top5 AS (SELECT category FROM ranked WHERE rk <= 5) SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, t.category, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code JOIN top5 ON top5.category = t.category GROUP BY month, t.category ORDER BY month, calls DESC"
-  },
-  {
-    "id": "e035",
-    "topic": "time",
-    "business_problem": "BP2",
-    "question": "What is the running total of calls by day in January 2016?",
-    "sql": "WITH d AS (SELECT s.call_date, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE s.call_date BETWEEN '2016-01-01' AND '2016-01-31' GROUP BY s.call_date) SELECT call_date, calls, SUM(calls) OVER (ORDER BY call_date) AS running_total FROM d ORDER BY call_date"
-  },
-  {
-    "id": "e040",
-    "topic": "priority",
-    "business_problem": "BP1",
-    "question": "How many calls are there at each priority level?",
-    "sql": "SELECT FLOOR(c.priority / 10) AS priority_level, COUNT(*) AS calls, ROUND(100 * COUNT(*) / (SELECT COUNT(*) FROM emergency_calls), 1) AS pct_calls FROM emergency_calls c GROUP BY priority_level ORDER BY priority_level"
-  },
-  {
-    "id": "e041",
-    "topic": "priority",
-    "business_problem": "BP1",
-    "question": "What share of all calls are priority 1 emergencies?",
-    "sql": "SELECT ROUND(100 * SUM(c.priority BETWEEN 10 AND 19) / COUNT(*), 1) AS pct_priority1 FROM emergency_calls c"
-  },
-  {
-    "id": "e042",
-    "topic": "priority",
-    "business_problem": "BP1",
-    "question": "Which call categories have the most priority 1 calls?",
-    "sql": "SELECT t.category, COUNT(*) AS priority1_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE c.priority BETWEEN 10 AND 19 GROUP BY t.category ORDER BY priority1_calls DESC LIMIT 10"
-  },
-  {
-    "id": "e043",
-    "topic": "priority",
-    "business_problem": "BP1",
-    "question": "Which call descriptions are most common among priority 1 calls?",
-    "sql": "SELECT c.call_description, COUNT(*) AS priority1_calls FROM emergency_calls c WHERE c.priority BETWEEN 10 AND 19 GROUP BY c.call_description ORDER BY priority1_calls DESC LIMIT 10"
-  },
-  {
-    "id": "e044",
-    "topic": "priority",
-    "business_problem": "BP10",
-    "question": "How many priority 1 calls were there in each precinct area? Top 10.",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS priority1_calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id WHERE c.priority BETWEEN 10 AND 19 AND l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca ORDER BY priority1_calls DESC LIMIT 10"
-  },
-  {
-    "id": "e045",
-    "topic": "priority",
-    "business_problem": "BP1",
-    "question": "Show the count of calls for every raw priority code.",
-    "sql": "SELECT c.priority, COUNT(*) AS calls FROM emergency_calls c GROUP BY c.priority ORDER BY c.priority"
-  },
-  {
-    "id": "e046",
-    "topic": "priority",
-    "business_problem": "BP1",
-    "question": "What is the most common priority level for each call category?",
-    "sql": "WITH x AS (SELECT t.category, FLOOR(c.priority / 10) AS priority_level, COUNT(*) AS calls, ROW_NUMBER() OVER (PARTITION BY t.category ORDER BY COUNT(*) DESC, FLOOR(c.priority / 10)) AS rn FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code GROUP BY t.category, FLOOR(c.priority / 10)) SELECT category, priority_level, calls FROM x WHERE rn = 1 ORDER BY calls DESC LIMIT 20"
-  },
-  {
-    "id": "e047",
-    "topic": "priority",
-    "business_problem": "BP1",
-    "question": "How many priority 1 and priority 2 calls were there on weekends?",
-    "sql": "SELECT FLOOR(c.priority / 10) AS priority_level, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE c.priority BETWEEN 10 AND 29 AND DAYOFWEEK(s.call_date) IN (1, 7) GROUP BY priority_level ORDER BY priority_level"
-  },
-  {
-    "id": "e050",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What is the average response time for citizen calls overall?",
-    "sql": "SELECT COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0"
-  },
-  {
-    "id": "e051",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What is the average response time for priority 1 calls?",
-    "sql": "SELECT COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0"
-  },
-  {
-    "id": "e052",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "Which call categories have the slowest average response time?",
-    "sql": "SELECT t.category, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY t.category HAVING COUNT(*) >= 100 ORDER BY avg_response_min DESC LIMIT 10"
-  },
-  {
-    "id": "e053",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "Which call categories get the fastest response?",
-    "sql": "SELECT t.category, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY t.category HAVING COUNT(*) >= 100 ORDER BY avg_response_min ASC LIMIT 10"
-  },
-  {
-    "id": "e054",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "How does the average response time change by hour of the day?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY s.call_hour ORDER BY s.call_hour"
-  },
-  {
-    "id": "e055",
-    "topic": "response",
-    "business_problem": "BP13",
-    "question": "How does the average response time change by month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e056",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What is the average response time on each day of the week?",
-    "sql": "SELECT DAYNAME(s.call_date) AS day_of_week, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY day_of_week, DAYOFWEEK(s.call_date) ORDER BY DAYOFWEEK(s.call_date)"
-  },
-  {
-    "id": "e057",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "Which precinct areas have the fastest average response time for priority 1 calls?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0 AND l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca HAVING COUNT(*) >= 50 ORDER BY avg_response_min ASC, l.precinct_sca LIMIT 10"
-  },
-  {
-    "id": "e058",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What is the average response time by agency?",
-    "sql": "SELECT c.agency, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY c.agency ORDER BY avg_response_min DESC"
-  },
-  {
-    "id": "e059",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What share of priority 1 calls got a response within 10 minutes?",
-    "sql": "SELECT COUNT(*) AS calls, ROUND(100 * SUM(m.tot_response_time <= 10) / COUNT(*), 1) AS pct_within_10_min FROM emergency_calls c JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0"
-  },
-  {
-    "id": "e060",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "How many citizen calls waited more than one hour for police?",
-    "sql": "SELECT COUNT(*) AS calls_over_60_min FROM emergency_calls c JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 AND m.tot_response_time > 60"
-  },
-  {
-    "id": "e061",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What is the longest response time recorded for a priority 1 call?",
-    "sql": "SELECT c.call_no, s.call_date, c.call_description, m.tot_response_time FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0 ORDER BY m.tot_response_time DESC LIMIT 1"
-  },
-  {
-    "id": "e062",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What part of the response time is waiting for a car and what part is travel, by priority level?",
-    "sql": "SELECT FLOOR(c.priority / 10) AS priority_level, ROUND(AVG(m.dispatch_time), 1) AS avg_dispatch_min, ROUND(AVG(m.travel_time), 1) AS avg_travel_min, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min, ROUND(100 * AVG(m.dispatch_time) / AVG(m.tot_response_time), 1) AS pct_waiting FROM emergency_calls c JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY priority_level ORDER BY priority_level"
-  },
-  {
-    "id": "e063",
-    "topic": "response",
-    "business_problem": "BP5",
-    "question": "What is the average time officers spend on scene for each call category?",
-    "sql": "SELECT t.category, COUNT(*) AS calls, ROUND(AVG(m.time_on_scene), 1) AS avg_on_scene_min FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN response_metrics m ON m.call_no = c.call_no WHERE m.time_on_scene > 0 GROUP BY t.category HAVING COUNT(*) >= 100 ORDER BY avg_on_scene_min DESC, t.category LIMIT 10"
-  },
-  {
-    "id": "e064",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What is the average call intake time by hour of the day?",
-    "sql": "SELECT s.call_hour, ROUND(AVG(m.intake_time), 1) AS avg_intake_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE m.intake_time > 0 AND c.officer_initiated = 0 GROUP BY s.call_hour ORDER BY s.call_hour"
-  },
-  {
-    "id": "e065",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "Is the response time at night slower than during the day?",
-    "sql": "SELECT IF(s.call_hour >= 22 OR s.call_hour < 6, 'night', 'day') AS period, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY period"
-  },
-  {
-    "id": "e066",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What is the average response time for each shift period and priority level?",
-    "sql": "SELECT CASE WHEN s.call_hour BETWEEN 6 AND 13 THEN 'Morning' WHEN s.call_hour BETWEEN 14 AND 21 THEN 'Afternoon' ELSE 'Night' END AS shift_period, FLOOR(c.priority / 10) AS priority_level, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY shift_period, priority_level ORDER BY priority_level, shift_period"
-  },
-  {
-    "id": "e067",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "Which precinct areas have the slowest response for priority 2 calls? Use the view.",
-    "sql": "SELECT precinct_sca, calls, avg_dispatch_min, avg_travel_min, avg_response_min FROM v_response_by_precinct WHERE priority_level = 2 AND calls >= 50 ORDER BY avg_response_min DESC LIMIT 10"
-  },
-  {
-    "id": "e068",
-    "topic": "response",
-    "business_problem": "BP6",
-    "question": "What is the average response time to shooting calls?",
-    "sql": "SELECT COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN response_metrics m ON m.call_no = c.call_no WHERE (c.call_description LIKE '%SHOOT%' OR c.call_description LIKE '%SHOT%') AND c.officer_initiated = 0 AND m.tot_response_time > 0"
-  },
-  {
-    "id": "e069",
-    "topic": "response",
-    "business_problem": "BP13",
-    "question": "How did the average priority 1 response time change by month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e070",
-    "topic": "response",
-    "business_problem": "BP10",
-    "question": "What is the average travel time for each precinct (first digits of the area code)?",
-    "sql": "SELECT LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) AS precinct, COUNT(*) AS calls, ROUND(AVG(m.travel_time), 1) AS avg_travel_min FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN response_metrics m ON m.call_no = c.call_no WHERE m.travel_time > 0 AND c.officer_initiated = 0 AND l.precinct_sca IS NOT NULL GROUP BY precinct ORDER BY avg_travel_min DESC"
-  },
-  {
-    "id": "e071",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "What is the median-like distribution of response times: how many citizen calls were answered in 0-10, 10-20, 20-30, 30-60 and over 60 minutes?",
-    "sql": "SELECT CASE WHEN m.tot_response_time <= 10 THEN '0-10 min' WHEN m.tot_response_time <= 20 THEN '10-20 min' WHEN m.tot_response_time <= 30 THEN '20-30 min' WHEN m.tot_response_time <= 60 THEN '30-60 min' ELSE 'over 60 min' END AS response_bucket, COUNT(*) AS calls FROM emergency_calls c JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY response_bucket ORDER BY MIN(m.tot_response_time)"
-  },
-  {
-    "id": "e072",
-    "topic": "response",
-    "business_problem": "BP5",
-    "question": "What is the average total time police spend on a call, from start to finish, by category?",
-    "sql": "SELECT t.category, COUNT(*) AS calls, ROUND(AVG(m.total_time), 1) AS avg_total_time_min FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN response_metrics m ON m.call_no = c.call_no WHERE m.total_time > 0 GROUP BY t.category HAVING COUNT(*) >= 100 ORDER BY avg_total_time_min DESC LIMIT 10"
-  },
-  {
-    "id": "e073",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "Which call categories have the longest wait for a car to be dispatched?",
-    "sql": "SELECT t.category, COUNT(*) AS calls, ROUND(AVG(m.dispatch_time), 1) AS avg_dispatch_min FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN response_metrics m ON m.call_no = c.call_no WHERE m.dispatch_time > 0 AND c.officer_initiated = 0 GROUP BY t.category HAVING COUNT(*) >= 100 ORDER BY avg_dispatch_min DESC LIMIT 10"
-  },
-  {
-    "id": "e074",
-    "topic": "response",
-    "business_problem": "BP1",
-    "question": "Compare response times for weekdays and weekends for every priority level.",
-    "sql": "SELECT FLOOR(c.priority / 10) AS priority_level, IF(DAYOFWEEK(s.call_date) IN (1, 7), 'weekend', 'weekday') AS day_type, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY priority_level, day_type ORDER BY priority_level, day_type"
-  },
-  {
-    "id": "e080",
-    "topic": "types",
-    "business_problem": "BP3",
-    "question": "List all call categories with the number of calls.",
-    "sql": "SELECT t.category, COUNT(*) AS calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code GROUP BY t.category ORDER BY calls DESC"
-  },
-  {
-    "id": "e081",
-    "topic": "types",
-    "business_problem": "BP6",
-    "question": "How many robbery calls were there in total?",
-    "sql": "SELECT COUNT(*) AS robbery_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'ROBBERY'"
-  },
-  {
-    "id": "e082",
-    "topic": "types",
-    "business_problem": "BP3",
-    "question": "What are the most common call descriptions?",
-    "sql": "SELECT c.call_description, COUNT(*) AS calls FROM emergency_calls c GROUP BY c.call_description ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e083",
-    "topic": "types",
-    "business_problem": "BP6",
-    "question": "How many calls mentioned a shooting?",
-    "sql": "SELECT COUNT(*) AS shooting_calls FROM emergency_calls c WHERE c.call_description LIKE '%SHOOT%' OR c.call_description LIKE '%SHOT%'"
-  },
-  {
-    "id": "e084",
-    "topic": "types",
-    "business_problem": "BP6",
-    "question": "Which descriptions belong to the ASSAULT category and how many calls does each have?",
-    "sql": "SELECT c.call_description, COUNT(*) AS calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'ASSAULT' GROUP BY c.call_description ORDER BY calls DESC LIMIT 15"
-  },
-  {
-    "id": "e085",
-    "topic": "types",
-    "business_problem": "BP6",
-    "question": "How many calls were about stolen vehicles?",
-    "sql": "SELECT COUNT(*) AS auto_theft_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'AUTO THEFT'"
-  },
-  {
-    "id": "e086",
-    "topic": "types",
-    "business_problem": "BP3",
-    "question": "How many medical emergency calls were there each month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS medical_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'MEDICAL' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e087",
-    "topic": "types",
-    "business_problem": "BP3",
-    "question": "How many hang up and prank calls are there?",
-    "sql": "SELECT c.call_description, COUNT(*) AS calls FROM emergency_calls c WHERE c.call_description LIKE '%HANG UP%' OR c.call_description LIKE '%PRANK%' GROUP BY c.call_description ORDER BY calls DESC"
-  },
-  {
-    "id": "e088",
-    "topic": "types",
-    "business_problem": "BP8",
-    "question": "How many traffic stops were made (categories TS and T)?",
-    "sql": "SELECT COUNT(*) AS traffic_stops FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category IN ('TS', 'T')"
-  },
-  {
-    "id": "e089",
-    "topic": "types",
-    "business_problem": "BP12",
-    "question": "Which call codes belong to the BURGLARY category?",
-    "sql": "SELECT t.call_code, MIN(c.call_description) AS description, COUNT(*) AS calls FROM call_types t LEFT JOIN emergency_calls c ON c.call_code = t.call_code WHERE t.category = 'BURGLARY' GROUP BY t.call_code ORDER BY calls DESC"
-  },
-  {
-    "id": "e090",
-    "topic": "types",
-    "business_problem": "BP3",
-    "question": "How many calls were about fires?",
-    "sql": "SELECT COUNT(*) AS fire_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'FIRE'"
-  },
-  {
-    "id": "e091",
-    "topic": "types",
-    "business_problem": "BP6",
-    "question": "How many rape calls were reported per month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS rape_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'RAPE' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e092",
-    "topic": "types",
-    "business_problem": "BP11",
-    "question": "What share of calls in each category were started by officers?",
-    "sql": "SELECT t.category, COUNT(*) AS calls, ROUND(100 * AVG(c.officer_initiated), 1) AS pct_officer_initiated FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code GROUP BY t.category HAVING COUNT(*) >= 500 ORDER BY pct_officer_initiated DESC"
-  },
-  {
-    "id": "e093",
-    "topic": "types",
-    "business_problem": "BP6",
-    "question": "How many calls involved a gun or weapon?",
-    "sql": "SELECT COUNT(*) AS weapon_calls FROM emergency_calls c WHERE c.call_description LIKE '%GUN%' OR c.call_description LIKE '%WEAPON%' OR c.call_description LIKE '%ARMED%' OR c.call_description LIKE '%SHOT%' OR c.call_description LIKE '%SHOOT%'"
-  },
-  {
-    "id": "e094",
-    "topic": "types",
-    "business_problem": "BP6",
-    "question": "How many drug-related calls were there?",
-    "sql": "SELECT COUNT(*) AS drug_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'DRUGS'"
-  },
-  {
-    "id": "e095",
-    "topic": "types",
-    "business_problem": "BP13",
-    "question": "Which categories grew the most from January to June?",
-    "sql": "SELECT t.category, SUM(MONTH(s.call_date) = 1) AS jan_calls, SUM(MONTH(s.call_date) = 6) AS jun_calls, SUM(MONTH(s.call_date) = 6) - SUM(MONTH(s.call_date) = 1) AS change_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code GROUP BY t.category HAVING jan_calls >= 100 ORDER BY change_calls DESC LIMIT 10"
-  },
-  {
-    "id": "e096",
-    "topic": "types",
-    "business_problem": "BP6",
-    "question": "How many suicide and dead person calls were there?",
-    "sql": "SELECT c.call_description, COUNT(*) AS calls FROM emergency_calls c WHERE c.call_description LIKE '%SUICIDE%' OR c.call_description LIKE '%DEAD%' GROUP BY c.call_description ORDER BY calls DESC"
-  },
-  {
-    "id": "e097",
-    "topic": "types",
-    "business_problem": "BP3",
-    "question": "How many alarm calls were there and how many ended as false alarms?",
-    "sql": "SELECT COUNT(*) AS alarm_calls_with_outcome, SUM(d.disposition LIKE 'FALSE ALARM%') AS false_alarms, ROUND(100 * SUM(d.disposition LIKE 'FALSE ALARM%') / COUNT(*), 1) AS pct_false FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN call_dispositions d ON d.call_no = c.call_no WHERE t.category = 'ALARM' AND d.disposition IS NOT NULL"
-  },
-  {
-    "id": "e098",
-    "topic": "types",
-    "business_problem": "BP6",
-    "question": "What kinds of robbery calls are there (descriptions in the ROBBERY category)?",
-    "sql": "SELECT c.call_description, COUNT(*) AS calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'ROBBERY' GROUP BY c.call_description ORDER BY calls DESC LIMIT 15"
-  },
-  {
-    "id": "e099",
-    "topic": "types",
-    "business_problem": "BP10",
-    "question": "Which category is the most common in each precinct area? Show 15 busiest areas.",
-    "sql": "WITH x AS (SELECT l.precinct_sca, t.category, COUNT(*) AS calls, ROW_NUMBER() OVER (PARTITION BY l.precinct_sca ORDER BY COUNT(*) DESC, t.category) AS rn, SUM(COUNT(*)) OVER (PARTITION BY l.precinct_sca) AS area_calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN call_types t ON t.call_code = c.call_code WHERE l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca, t.category) SELECT precinct_sca, category AS top_category, calls, area_calls FROM x WHERE rn = 1 ORDER BY area_calls DESC LIMIT 15"
-  },
-  {
-    "id": "e100",
-    "topic": "outcomes",
-    "business_problem": "BP9",
-    "question": "What are the most common outcomes (dispositions) of calls?",
-    "sql": "SELECT d.disposition, COUNT(*) AS calls FROM call_dispositions d WHERE d.disposition IS NOT NULL GROUP BY d.disposition ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e101",
-    "topic": "outcomes",
-    "business_problem": "BP9",
-    "question": "How many calls ended in an arrest in total?",
-    "sql": "SELECT COUNT(*) AS arrests FROM call_dispositions d WHERE d.disposition = 'ARREST'"
-  },
-  {
-    "id": "e102",
-    "topic": "outcomes",
-    "business_problem": "BP9",
-    "question": "Which precinct areas have the most arrests?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS arrests FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition = 'ARREST' AND l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca ORDER BY arrests DESC LIMIT 10"
-  },
-  {
-    "id": "e103",
-    "topic": "outcomes",
-    "business_problem": "BP12",
-    "question": "What share of calls have a recorded outcome?",
-    "sql": "SELECT COUNT(*) AS calls, COUNT(d.disposition) AS calls_with_outcome, ROUND(100 * COUNT(d.disposition) / COUNT(*), 1) AS pct_with_outcome FROM emergency_calls c LEFT JOIN call_dispositions d ON d.call_no = c.call_no"
-  },
-  {
-    "id": "e104",
-    "topic": "outcomes",
-    "business_problem": "BP3",
-    "question": "How many false alarms were there, by type?",
-    "sql": "SELECT d.disposition, COUNT(*) AS calls FROM call_dispositions d WHERE d.disposition LIKE 'FALSE ALARM%' GROUP BY d.disposition ORDER BY calls DESC"
-  },
-  {
-    "id": "e105",
-    "topic": "outcomes",
-    "business_problem": "BP9",
-    "question": "How did assault calls end? Show the share of each outcome.",
-    "sql": "SELECT d.disposition, COUNT(*) AS calls, ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS pct_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN call_dispositions d ON d.call_no = c.call_no WHERE t.category = 'ASSAULT' AND d.disposition IS NOT NULL GROUP BY d.disposition ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e106",
-    "topic": "outcomes",
-    "business_problem": "BP9",
-    "question": "What is the arrest rate for each call category?",
-    "sql": "SELECT t.category, COUNT(*) AS calls_with_outcome, SUM(d.disposition = 'ARREST') AS arrests, ROUND(100 * SUM(d.disposition = 'ARREST') / COUNT(*), 1) AS pct_arrest FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition IS NOT NULL GROUP BY t.category HAVING COUNT(*) >= 500 ORDER BY pct_arrest DESC LIMIT 10"
-  },
-  {
-    "id": "e107",
-    "topic": "outcomes",
-    "business_problem": "BP8",
-    "question": "How many tickets were issued each month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS tickets FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition = 'TICKET ISSUED' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e108",
-    "topic": "outcomes",
-    "business_problem": "BP3",
-    "question": "How many calls were cancelled by the caller?",
-    "sql": "SELECT COUNT(*) AS cancelled_by_caller FROM call_dispositions d WHERE d.disposition = 'CANCELLED BY CALLER'"
-  },
-  {
-    "id": "e109",
-    "topic": "outcomes",
-    "business_problem": "BP9",
-    "question": "How many police reports were written for each category?",
-    "sql": "SELECT t.category, COUNT(*) AS reports FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition = 'REPORT' GROUP BY t.category ORDER BY reports DESC LIMIT 10"
-  },
-  {
-    "id": "e110",
-    "topic": "outcomes",
-    "business_problem": "BP3",
-    "question": "At what hours do 'NO PROBLEM FOUND' outcomes happen most often, as a share of calls with an outcome?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS calls_with_outcome, ROUND(100 * SUM(d.disposition = 'NO PROBLEM FOUND') / COUNT(*), 1) AS pct_no_problem FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition IS NOT NULL GROUP BY s.call_hour ORDER BY pct_no_problem DESC, s.call_hour LIMIT 10"
-  },
-  {
-    "id": "e111",
-    "topic": "outcomes",
-    "business_problem": "BP3",
-    "question": "How much time on scene did officers spend on calls where no problem was found?",
-    "sql": "SELECT COUNT(*) AS calls, ROUND(SUM(m.time_on_scene) / 60, 1) AS hours_on_scene, ROUND(AVG(m.time_on_scene), 1) AS avg_on_scene_min FROM emergency_calls c JOIN call_dispositions d ON d.call_no = c.call_no JOIN response_metrics m ON m.call_no = c.call_no WHERE d.disposition = 'NO PROBLEM FOUND' AND m.time_on_scene > 0"
-  },
-  {
-    "id": "e112",
-    "topic": "outcomes",
-    "business_problem": "BP9",
-    "question": "How many stolen cars were recovered by month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS recovered_autos FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition = 'RECOV STOLEN AUTO' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e113",
-    "topic": "outcomes",
-    "business_problem": "BP3",
-    "question": "Show the outcome mix for disorderly person calls using the view.",
-    "sql": "SELECT disposition, calls, ROUND(100 * calls / SUM(calls) OVER (), 1) AS pct_calls FROM v_outcome_by_category WHERE category = 'DISORDERLY PERSON' ORDER BY calls DESC"
-  },
-  {
-    "id": "e114",
-    "topic": "outcomes",
-    "business_problem": "BP9",
-    "question": "What were the outcomes of priority 1 calls?",
-    "sql": "SELECT d.disposition, COUNT(*) AS calls FROM emergency_calls c JOIN call_dispositions d ON d.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 AND d.disposition IS NOT NULL GROUP BY d.disposition ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e115",
-    "topic": "outcomes",
-    "business_problem": "BP8",
-    "question": "How many warnings were given versus tickets issued?",
-    "sql": "SELECT d.disposition, COUNT(*) AS calls FROM call_dispositions d WHERE d.disposition IN ('WARNING GIVEN', 'TICKET ISSUED') GROUP BY d.disposition ORDER BY calls DESC"
-  },
-  {
-    "id": "e120",
-    "topic": "places",
-    "business_problem": "BP10",
-    "question": "Which precinct areas get the most calls?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id WHERE l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e121",
-    "topic": "places",
-    "business_problem": "BP10",
-    "question": "How many calls did each precinct get? Group the areas by precinct number.",
-    "sql": "SELECT LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) AS precinct, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id WHERE l.precinct_sca IS NOT NULL GROUP BY precinct ORDER BY calls DESC"
-  },
-  {
-    "id": "e122",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "How many calls came from MANNING street?",
-    "sql": "SELECT a.incident_address, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE a.incident_address LIKE '%MANNING%' GROUP BY a.address_id, a.incident_address ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e123",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "How many addresses called 911 at least 100 times?",
-    "sql": "SELECT COUNT(*) AS addresses FROM v_repeat_addresses WHERE calls >= 100"
-  },
-  {
-    "id": "e124",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "Which addresses had the most assault calls?",
-    "sql": "SELECT a.incident_address, COUNT(*) AS assault_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE t.category = 'ASSAULT' GROUP BY a.address_id, a.incident_address ORDER BY assault_calls DESC LIMIT 10"
-  },
-  {
-    "id": "e125",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "Which streets have the most calls?",
-    "sql": "SELECT TRIM(SUBSTRING(a.incident_address, LOCATE(' ', a.incident_address) + 1)) AS street, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE a.incident_address REGEXP '^[0-9]+ ' AND c.officer_initiated = 0 GROUP BY street ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e126",
-    "topic": "places",
-    "business_problem": "BP12",
-    "question": "How many calls have no precinct area or no coordinates?",
-    "sql": "SELECT SUM(l.precinct_sca IS NULL) AS calls_without_precinct, SUM(l.latitude IS NULL) AS calls_without_coordinates, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id"
-  },
-  {
-    "id": "e127",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "Show the coordinates and number of calls of the 20 busiest locations for a map.",
-    "sql": "SELECT a.incident_address, l.latitude, l.longitude, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE l.latitude IS NOT NULL GROUP BY l.location_id, a.incident_address, l.latitude, l.longitude ORDER BY calls DESC LIMIT 20"
-  },
-  {
-    "id": "e128",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "Which addresses in Highland Park have the most calls?",
-    "sql": "SELECT a.incident_address, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE a.incident_address LIKE '% HPK' GROUP BY a.address_id, a.incident_address ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e129",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "Which precinct areas have the most burglaries per month on average?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS burglary_calls, ROUND(COUNT(*) / 6, 1) AS avg_per_month FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id WHERE t.category = 'BURGLARY' AND l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca ORDER BY burglary_calls DESC LIMIT 10"
-  },
-  {
-    "id": "e130",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "How many different addresses had at least one call each month?",
-    "sql": "WITH x AS (SELECT l.address_id, COUNT(DISTINCT MONTH(s.call_date)) AS months FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN locations l ON l.location_id = c.location_id GROUP BY l.address_id) SELECT COUNT(*) AS addresses_every_month FROM x WHERE months = 6"
-  },
-  {
-    "id": "e131",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "What are the top 10 repeat-call addresses using the view?",
-    "sql": "SELECT incident_address, calls FROM v_repeat_addresses ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e132",
-    "topic": "places",
-    "business_problem": "BP10",
-    "question": "Which precinct area has the highest share of priority 1 calls?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS calls, ROUND(100 * SUM(c.priority BETWEEN 10 AND 19) / COUNT(*), 1) AS pct_priority1 FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id WHERE l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca HAVING COUNT(*) >= 500 ORDER BY pct_priority1 DESC, l.precinct_sca LIMIT 10"
-  },
-  {
-    "id": "e133",
-    "topic": "places",
-    "business_problem": "BP7",
-    "question": "Which precinct areas had the most family trouble calls?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS family_trouble_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id WHERE t.category = 'FAMILY TROUBLE' AND l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca ORDER BY family_trouble_calls DESC LIMIT 10"
-  },
-  {
-    "id": "e134",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "Which addresses had calls on the largest number of different days?",
-    "sql": "SELECT a.incident_address, COUNT(DISTINCT s.call_date) AS days_with_calls, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE c.officer_initiated = 0 GROUP BY a.address_id, a.incident_address ORDER BY days_with_calls DESC LIMIT 10"
-  },
-  {
-    "id": "e135",
-    "topic": "places",
-    "business_problem": "BP12",
-    "question": "How many calls were there at intersections versus street addresses?",
-    "sql": "SELECT IF(a.incident_address REGEXP '^[0-9]', 'street address', 'intersection or place') AS address_type, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id GROUP BY address_type"
-  },
-  {
-    "id": "e140",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "How many units does each agency have?",
-    "sql": "SELECT primary_agency, COUNT(*) AS units FROM responding_units GROUP BY primary_agency ORDER BY units DESC"
-  },
-  {
-    "id": "e141",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "How many calls did unit 0201 handle and what were the outcomes?",
-    "sql": "SELECT d.disposition, COUNT(*) AS calls FROM call_dispositions d JOIN responding_units u ON u.unit_id = d.unit_id WHERE u.unit_code = '0201' GROUP BY d.disposition ORDER BY calls DESC"
-  },
-  {
-    "id": "e142",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "Which units made the most arrests?",
-    "sql": "SELECT u.unit_code, u.primary_agency, COUNT(*) AS arrests FROM call_dispositions d JOIN responding_units u ON u.unit_id = d.unit_id WHERE d.disposition = 'ARREST' GROUP BY u.unit_id, u.unit_code, u.primary_agency ORDER BY arrests DESC LIMIT 10"
-  },
-  {
-    "id": "e143",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "How many calls does an average unit handle?",
-    "sql": "SELECT COUNT(*) AS calls_with_unit, COUNT(DISTINCT d.unit_id) AS units, ROUND(COUNT(*) / COUNT(DISTINCT d.unit_id), 1) AS avg_calls_per_unit FROM call_dispositions d WHERE d.unit_id IS NOT NULL"
-  },
-  {
-    "id": "e144",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "Which units have the fastest average travel time, with at least 200 calls?",
-    "sql": "SELECT u.unit_code, COUNT(*) AS calls, ROUND(AVG(m.travel_time), 1) AS avg_travel_min FROM call_dispositions d JOIN responding_units u ON u.unit_id = d.unit_id JOIN response_metrics m ON m.call_no = d.call_no WHERE m.travel_time > 0 GROUP BY u.unit_id, u.unit_code HAVING COUNT(*) >= 200 ORDER BY avg_travel_min ASC LIMIT 10"
-  },
-  {
-    "id": "e145",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "How many calls did Wayne State University Police handle per month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE c.agency = 'WSPD' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e146",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "What call categories does Highland Park Police handle most?",
-    "sql": "SELECT t.category, COUNT(*) AS calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE c.agency = 'HPP' GROUP BY t.category ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e147",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "How many different units responded to calls in precinct area 612?",
-    "sql": "SELECT COUNT(DISTINCT d.unit_id) AS units, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN call_dispositions d ON d.call_no = c.call_no WHERE l.precinct_sca = '612' AND d.unit_id IS NOT NULL"
-  },
-  {
-    "id": "e148",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "Which units were busiest at night (22:00-05:59)?",
-    "sql": "SELECT u.unit_code, COUNT(*) AS night_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_dispositions d ON d.call_no = c.call_no JOIN responding_units u ON u.unit_id = d.unit_id WHERE s.call_hour >= 22 OR s.call_hour < 6 GROUP BY u.unit_id, u.unit_code ORDER BY night_calls DESC LIMIT 10"
-  },
-  {
-    "id": "e149",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "How many calls did each agency get at each priority level?",
-    "sql": "SELECT c.agency, FLOOR(c.priority / 10) AS priority_level, COUNT(*) AS calls FROM emergency_calls c GROUP BY c.agency, priority_level ORDER BY c.agency, priority_level"
-  },
-  {
-    "id": "e150",
-    "topic": "units",
-    "business_problem": "BP5",
-    "question": "Which units spend the most total hours on scene?",
-    "sql": "SELECT u.unit_code, COUNT(*) AS calls, ROUND(SUM(m.time_on_scene) / 60, 1) AS hours_on_scene FROM call_dispositions d JOIN responding_units u ON u.unit_id = d.unit_id JOIN response_metrics m ON m.call_no = d.call_no WHERE m.time_on_scene > 0 GROUP BY u.unit_id, u.unit_code ORDER BY hours_on_scene DESC LIMIT 10"
-  },
-  {
-    "id": "e160",
-    "topic": "lookup",
-    "business_problem": "BP12",
-    "question": "Show the details of call P160992496.",
-    "sql": "SELECT * FROM vw_call_summary WHERE call_no = 'P160992496'"
-  },
-  {
-    "id": "e161",
-    "topic": "lookup",
-    "business_problem": "BP1",
-    "question": "Show the 10 most recent priority 1 calls with their address and response time.",
-    "sql": "SELECT c.call_no, s.call_date, c.call_time, c.call_description, a.incident_address, m.tot_response_time FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id LEFT JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 ORDER BY s.call_date DESC, c.call_time DESC LIMIT 10"
-  },
-  {
-    "id": "e162",
-    "topic": "lookup",
-    "business_problem": "BP4",
-    "question": "Show all calls to 3000 E GRAND BLVD on 2016-03-01.",
-    "sql": "SELECT c.call_no, c.call_time, c.call_description, c.priority FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE a.incident_address LIKE '3000 E GRAND BLVD%' AND s.call_date = '2016-03-01' ORDER BY c.call_time LIMIT 100"
-  },
-  {
-    "id": "e163",
-    "topic": "lookup",
-    "business_problem": "BP6",
-    "question": "Show 20 robbery calls from June 2016 with address and outcome.",
-    "sql": "SELECT c.call_no, s.call_date, c.call_time, c.call_description, a.incident_address, d.disposition FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id LEFT JOIN call_dispositions d ON d.call_no = c.call_no WHERE t.category = 'ROBBERY' AND s.call_date BETWEEN '2016-06-01' AND '2016-06-30' ORDER BY s.call_date, c.call_time LIMIT 20"
-  },
-  {
-    "id": "e170",
-    "topic": "views",
-    "business_problem": "BP10",
-    "question": "Show the response times by priority level for precinct area 1601 using the view.",
-    "sql": "SELECT priority_level, calls, avg_dispatch_min, avg_travel_min, avg_response_min FROM v_response_by_precinct WHERE precinct_sca = '1601' ORDER BY priority_level"
-  },
-  {
-    "id": "e171",
-    "topic": "views",
-    "business_problem": "BP9",
-    "question": "Using the call summary view, how many calls in each shift period ended in an arrest?",
-    "sql": "SELECT shift_period, COUNT(*) AS arrests FROM vw_call_summary WHERE disposition = 'ARREST' GROUP BY shift_period ORDER BY arrests DESC"
-  },
-  {
-    "id": "e180",
-    "topic": "advanced",
-    "business_problem": "BP10",
-    "question": "Rank precinct areas by number of calls and show each area's share of all calls (top 15).",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS calls, ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 2) AS pct_calls, RANK() OVER (ORDER BY COUNT(*) DESC) AS call_rank FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id WHERE l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca ORDER BY calls DESC LIMIT 15"
-  },
-  {
-    "id": "e181",
-    "topic": "advanced",
-    "business_problem": "BP13",
-    "question": "For each month, which category had the most calls?",
-    "sql": "WITH x AS (SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, t.category, COUNT(*) AS calls, ROW_NUMBER() OVER (PARTITION BY DATE_FORMAT(s.call_date, '%Y-%m') ORDER BY COUNT(*) DESC) AS rn FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code GROUP BY month, t.category) SELECT month, category, calls FROM x WHERE rn = 1 ORDER BY month"
-  },
-  {
-    "id": "e182",
-    "topic": "advanced",
-    "business_problem": "BP1",
-    "question": "Which precinct areas have response times for priority 1 calls above the city average?",
-    "sql": "WITH a AS (SELECT l.precinct_sca, COUNT(*) AS calls, AVG(m.tot_response_time) AS avg_resp FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0 AND l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca HAVING COUNT(*) >= 50), city AS (SELECT AVG(m.tot_response_time) AS city_avg FROM emergency_calls c JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0) SELECT a.precinct_sca, a.calls, ROUND(a.avg_resp, 1) AS avg_response_min, ROUND(city.city_avg, 1) AS city_avg_min FROM a CROSS JOIN city WHERE a.avg_resp > city.city_avg ORDER BY a.avg_resp DESC LIMIT 20"
-  },
-  {
-    "id": "e183",
-    "topic": "advanced",
-    "business_problem": "BP13",
-    "question": "What is the 7-day moving average of daily calls in March 2016?",
-    "sql": "WITH d AS (SELECT s.call_date, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY s.call_date) SELECT call_date, calls, ROUND(AVG(calls) OVER (ORDER BY call_date ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 1) AS moving_avg_7d FROM d WHERE call_date BETWEEN '2016-03-01' AND '2016-03-31' ORDER BY call_date"
-  },
-  {
-    "id": "e184",
-    "topic": "advanced",
-    "business_problem": "BP2",
-    "question": "How many patrol units were needed per hour: show average calls per hour slot for each hour of the day.",
-    "sql": "WITH h AS (SELECT s.shift_id, s.call_hour, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE c.officer_initiated = 0 GROUP BY s.shift_id, s.call_hour) SELECT call_hour, ROUND(AVG(calls), 1) AS avg_calls_per_hour, MAX(calls) AS max_calls_per_hour FROM h GROUP BY call_hour ORDER BY call_hour"
-  },
-  {
-    "id": "e185",
-    "topic": "advanced",
-    "business_problem": "BP4",
-    "question": "Which addresses called 911 more than 10 times in a single day?",
-    "sql": "SELECT a.incident_address, s.call_date, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE c.officer_initiated = 0 GROUP BY a.address_id, a.incident_address, s.call_date HAVING COUNT(*) > 10 ORDER BY calls DESC LIMIT 20"
-  },
-  {
-    "id": "e186",
-    "topic": "advanced",
-    "business_problem": "BP9",
-    "question": "What percentage of calls at each priority level had a recorded outcome of ARREST, REPORT or TICKET ISSUED?",
-    "sql": "SELECT FLOOR(c.priority / 10) AS priority_level, COUNT(*) AS calls_with_outcome, ROUND(100 * SUM(d.disposition IN ('ARREST', 'REPORT', 'TICKET ISSUED')) / COUNT(*), 1) AS pct_action FROM emergency_calls c JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition IS NOT NULL GROUP BY priority_level ORDER BY priority_level"
-  },
-  {
-    "id": "e187",
-    "topic": "advanced",
-    "business_problem": "BP13",
-    "question": "Compare January and June: calls, priority 1 calls and average response time.",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS calls, SUM(c.priority BETWEEN 10 AND 19) AS priority1_calls, ROUND(AVG(CASE WHEN c.officer_initiated = 0 AND m.tot_response_time > 0 THEN m.tot_response_time END), 1) AS avg_response_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id LEFT JOIN response_metrics m ON m.call_no = c.call_no WHERE MONTH(s.call_date) IN (1, 6) GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e188",
-    "topic": "advanced",
-    "business_problem": "BP3",
-    "question": "What share of each precinct's calls are prank or other calls?",
-    "sql": "SELECT LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) AS precinct, COUNT(*) AS calls, ROUND(100 * SUM(t.category = 'PRANK/OTHER') / COUNT(*), 1) AS pct_prank_other FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN call_types t ON t.call_code = c.call_code WHERE l.precinct_sca IS NOT NULL GROUP BY precinct ORDER BY pct_prank_other DESC"
-  },
-  {
-    "id": "e189",
-    "topic": "advanced",
-    "business_problem": "BP2",
-    "question": "How many calls were received in the hour with the highest load for each day of the week?",
-    "sql": "WITH x AS (SELECT day_of_week, day_num, call_hour, calls, ROW_NUMBER() OVER (PARTITION BY day_num ORDER BY calls DESC) AS rn FROM v_calls_by_hour_weekday) SELECT day_of_week, call_hour AS peak_hour, calls FROM x WHERE rn = 1 ORDER BY day_num"
-  },
-  {
-    "id": "e200",
-    "topic": "ru",
-    "business_problem": "BP12",
-    "question": "Сколько всего звонков в базе?",
-    "sql": "SELECT COUNT(*) AS calls FROM emergency_calls c"
-  },
-  {
-    "id": "e201",
-    "topic": "ru",
-    "business_problem": "BP2",
-    "question": "В какой час больше всего звонков?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY s.call_hour ORDER BY calls DESC LIMIT 1"
-  },
-  {
-    "id": "e202",
-    "topic": "ru",
-    "business_problem": "BP1",
-    "question": "Какое среднее время реагирования на звонки приоритета 1 по месяцам?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e203",
-    "topic": "ru",
-    "business_problem": "BP4",
-    "question": "Какие 10 адресов звонили чаще всего?",
-    "sql": "SELECT a.incident_address, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE c.officer_initiated = 0 GROUP BY a.address_id, a.incident_address ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e204",
-    "topic": "ru",
-    "business_problem": "BP9",
-    "question": "Сколько арестов было в каждом месяце?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS arrests FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition = 'ARREST' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e205",
-    "topic": "ru",
-    "business_problem": "BP2",
-    "question": "Сколько звонков приходится на выходные и будни?",
-    "sql": "SELECT IF(DAYOFWEEK(s.call_date) IN (1, 7), 'weekend', 'weekday') AS day_type, COUNT(*) AS calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY day_type"
-  },
-  {
-    "id": "e210",
-    "topic": "violent",
-    "business_problem": "BP6",
-    "question": "How many violent calls (assault, robbery, rape, shootings) were there per month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS violent_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category IN ('ASSAULT', 'ROBBERY', 'RAPE') OR c.call_description LIKE '%SHOOT%' OR c.call_description LIKE '%SHOT%' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e211",
-    "topic": "violent",
-    "business_problem": "BP6",
-    "question": "Which precinct areas have the most shooting calls?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS shooting_calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id WHERE (c.call_description LIKE '%SHOOT%' OR c.call_description LIKE '%SHOT%') AND l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca ORDER BY shooting_calls DESC, l.precinct_sca LIMIT 10"
-  },
-  {
-    "id": "e212",
-    "topic": "violent",
-    "business_problem": "BP6",
-    "question": "At what hours do shootings happen most often?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS shooting_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE c.call_description LIKE '%SHOOT%' OR c.call_description LIKE '%SHOT%' GROUP BY s.call_hour ORDER BY s.call_hour"
-  },
-  {
-    "id": "e213",
-    "topic": "violent",
-    "business_problem": "BP6",
-    "question": "What is the average response time for robbery calls compared to assault calls?",
-    "sql": "SELECT t.category, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN response_metrics m ON m.call_no = c.call_no WHERE t.category IN ('ROBBERY', 'ASSAULT') AND c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY t.category ORDER BY t.category"
-  },
-  {
-    "id": "e214",
-    "topic": "violent",
-    "business_problem": "BP6",
-    "question": "How many rape calls were there in each precinct?",
-    "sql": "SELECT LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) AS precinct, COUNT(*) AS rape_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id WHERE t.category = 'RAPE' AND l.precinct_sca IS NOT NULL GROUP BY precinct ORDER BY rape_calls DESC"
-  },
-  {
-    "id": "e215",
-    "topic": "violent",
-    "business_problem": "BP6",
-    "question": "What share of assault calls are priority 1?",
-    "sql": "SELECT COUNT(*) AS assault_calls, ROUND(100 * SUM(c.priority BETWEEN 10 AND 19) / COUNT(*), 1) AS pct_priority1 FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'ASSAULT'"
-  },
-  {
-    "id": "e216",
-    "topic": "violent",
-    "business_problem": "BP6",
-    "question": "How many armed robbery calls were there?",
-    "sql": "SELECT COUNT(*) AS armed_robbery_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'ROBBERY' AND (c.call_description LIKE '%ARMED%' OR c.call_description LIKE '%ANY WEP%' OR c.call_description LIKE '%GUN%')"
-  },
-  {
-    "id": "e217",
-    "topic": "violent",
-    "business_problem": "BP6",
-    "question": "Which addresses had the most shooting calls?",
-    "sql": "SELECT a.incident_address, COUNT(*) AS shooting_calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE c.call_description LIKE '%SHOOT%' OR c.call_description LIKE '%SHOT%' GROUP BY a.address_id, a.incident_address ORDER BY shooting_calls DESC, a.incident_address LIMIT 10"
-  },
-  {
-    "id": "e218",
-    "topic": "violent",
-    "business_problem": "BP6",
-    "question": "Are violent calls more common on weekends?",
-    "sql": "SELECT IF(DAYOFWEEK(s.call_date) IN (1, 7), 'weekend', 'weekday') AS day_type, COUNT(*) AS violent_calls, COUNT(DISTINCT s.call_date) AS days, ROUND(COUNT(*) / COUNT(DISTINCT s.call_date), 1) AS avg_per_day FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category IN ('ASSAULT', 'ROBBERY', 'RAPE') GROUP BY day_type"
-  },
-  {
-    "id": "e220",
-    "topic": "domestic",
-    "business_problem": "BP7",
-    "question": "How many family trouble calls were there each month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS family_trouble_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'FAMILY TROUBLE' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e221",
-    "topic": "domestic",
-    "business_problem": "BP7",
-    "question": "On which day of the week are family trouble calls most common?",
-    "sql": "SELECT DAYNAME(s.call_date) AS day_of_week, COUNT(*) AS family_trouble_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'FAMILY TROUBLE' GROUP BY day_of_week, DAYOFWEEK(s.call_date) ORDER BY family_trouble_calls DESC"
-  },
-  {
-    "id": "e222",
-    "topic": "domestic",
-    "business_problem": "BP7",
-    "question": "What is the average response time for family trouble calls by priority level?",
-    "sql": "SELECT FLOOR(c.priority / 10) AS priority_level, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN response_metrics m ON m.call_no = c.call_no WHERE t.category = 'FAMILY TROUBLE' AND c.officer_initiated = 0 AND m.tot_response_time > 0 GROUP BY priority_level ORDER BY priority_level"
-  },
-  {
-    "id": "e223",
-    "topic": "domestic",
-    "business_problem": "BP7",
-    "question": "How did family trouble calls end?",
-    "sql": "SELECT d.disposition, COUNT(*) AS calls, ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS pct_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN call_dispositions d ON d.call_no = c.call_no WHERE t.category = 'FAMILY TROUBLE' AND d.disposition IS NOT NULL GROUP BY d.disposition ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e224",
-    "topic": "domestic",
-    "business_problem": "BP7",
-    "question": "How many addresses had 10 or more family trouble calls?",
-    "sql": "WITH x AS (SELECT l.address_id, COUNT(*) AS calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id WHERE t.category = 'FAMILY TROUBLE' GROUP BY l.address_id) SELECT COUNT(*) AS addresses FROM x WHERE calls >= 10"
-  },
-  {
-    "id": "e225",
-    "topic": "domestic",
-    "business_problem": "BP7",
-    "question": "What types of family trouble calls are there?",
-    "sql": "SELECT c.call_description, COUNT(*) AS calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'FAMILY TROUBLE' GROUP BY c.call_description ORDER BY calls DESC LIMIT 15"
-  },
-  {
-    "id": "e230",
-    "topic": "traffic",
-    "business_problem": "BP8",
-    "question": "How many car accidents were there each month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS accident_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'ACCIDENT' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e231",
-    "topic": "traffic",
-    "business_problem": "BP8",
-    "question": "At what hours do car accidents happen most?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS accident_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'ACCIDENT' GROUP BY s.call_hour ORDER BY s.call_hour"
-  },
-  {
-    "id": "e232",
-    "topic": "traffic",
-    "business_problem": "BP8",
-    "question": "How many accidents had injuries?",
-    "sql": "SELECT COUNT(*) AS injury_accidents FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'ACCIDENT' AND c.call_description LIKE '%INJ%'"
-  },
-  {
-    "id": "e233",
-    "topic": "traffic",
-    "business_problem": "BP8",
-    "question": "How many hit and run accidents were there?",
-    "sql": "SELECT COUNT(*) AS hit_and_run_calls FROM emergency_calls c WHERE c.call_description LIKE '%H/R%'"
-  },
-  {
-    "id": "e234",
-    "topic": "traffic",
-    "business_problem": "BP8",
-    "question": "What share of traffic stops ended with a ticket?",
-    "sql": "SELECT COUNT(*) AS stops_with_outcome, SUM(d.disposition = 'TICKET ISSUED') AS tickets, ROUND(100 * SUM(d.disposition = 'TICKET ISSUED') / COUNT(*), 1) AS pct_ticket FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN call_dispositions d ON d.call_no = c.call_no WHERE t.category IN ('TS', 'T') AND d.disposition IS NOT NULL"
-  },
-  {
-    "id": "e235",
-    "topic": "traffic",
-    "business_problem": "BP8",
-    "question": "Which precinct areas have the most traffic stops?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS traffic_stops FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id WHERE t.category IN ('TS', 'T') AND l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca ORDER BY traffic_stops DESC, l.precinct_sca LIMIT 10"
-  },
-  {
-    "id": "e236",
-    "topic": "traffic",
-    "business_problem": "BP8",
-    "question": "Which intersections have the most accident calls?",
-    "sql": "SELECT a.incident_address, COUNT(*) AS accident_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE t.category = 'ACCIDENT' AND a.incident_address NOT REGEXP '^[0-9]' GROUP BY a.address_id, a.incident_address ORDER BY accident_calls DESC, a.incident_address LIMIT 10"
-  },
-  {
-    "id": "e237",
-    "topic": "traffic",
-    "business_problem": "BP8",
-    "question": "What is the average response time to accidents with injuries?",
-    "sql": "SELECT COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN response_metrics m ON m.call_no = c.call_no WHERE t.category = 'ACCIDENT' AND c.call_description LIKE '%INJ%' AND c.officer_initiated = 0 AND m.tot_response_time > 0"
-  },
-  {
-    "id": "e238",
-    "topic": "traffic",
-    "business_problem": "BP8",
-    "question": "How many vehicles were impounded per month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS impounds FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition = 'IMP' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e240",
-    "topic": "proactive",
-    "business_problem": "BP11",
-    "question": "What do officers do on their own initiative? Show the most common officer-initiated call descriptions.",
-    "sql": "SELECT c.call_description, COUNT(*) AS calls FROM emergency_calls c WHERE c.officer_initiated = 1 GROUP BY c.call_description ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e241",
-    "topic": "proactive",
-    "business_problem": "BP11",
-    "question": "How many officer-initiated events are there in each hour of the day?",
-    "sql": "SELECT s.call_hour, COUNT(*) AS officer_initiated_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE c.officer_initiated = 1 GROUP BY s.call_hour ORDER BY s.call_hour"
-  },
-  {
-    "id": "e242",
-    "topic": "proactive",
-    "business_problem": "BP11",
-    "question": "Which precinct areas have the highest share of officer-initiated activity?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS calls, ROUND(100 * AVG(c.officer_initiated), 1) AS pct_officer_initiated FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id WHERE l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca HAVING COUNT(*) >= 500 ORDER BY pct_officer_initiated DESC, l.precinct_sca LIMIT 10"
-  },
-  {
-    "id": "e243",
-    "topic": "proactive",
-    "business_problem": "BP11",
-    "question": "How many special attention checks (category SA) were done in each precinct?",
-    "sql": "SELECT LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) AS precinct, COUNT(*) AS special_attention_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id WHERE t.category = 'SA' AND l.precinct_sca IS NOT NULL GROUP BY precinct ORDER BY special_attention_calls DESC"
-  },
-  {
-    "id": "e244",
-    "topic": "proactive",
-    "business_problem": "BP11",
-    "question": "How did officer-initiated events end?",
-    "sql": "SELECT d.disposition, COUNT(*) AS calls FROM emergency_calls c JOIN call_dispositions d ON d.call_no = c.call_no WHERE c.officer_initiated = 1 AND d.disposition IS NOT NULL GROUP BY d.disposition ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e245",
-    "topic": "proactive",
-    "business_problem": "BP11",
-    "question": "Compare citizen calls and officer-initiated events by month.",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, SUM(c.officer_initiated = 0) AS citizen_calls, SUM(c.officer_initiated = 1) AS officer_initiated_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e250",
-    "topic": "quality",
-    "business_problem": "BP12",
-    "question": "How many calls have no recorded outcome?",
-    "sql": "SELECT COUNT(*) AS calls_without_outcome FROM emergency_calls c LEFT JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition IS NULL"
-  },
-  {
-    "id": "e251",
-    "topic": "quality",
-    "business_problem": "BP12",
-    "question": "What share of calls in each category has no response time (zero or missing)?",
-    "sql": "SELECT t.category, COUNT(*) AS calls, ROUND(100 * SUM(m.tot_response_time IS NULL OR m.tot_response_time = 0) / COUNT(*), 1) AS pct_no_response_time FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN response_metrics m ON m.call_no = c.call_no GROUP BY t.category HAVING COUNT(*) >= 500 ORDER BY pct_no_response_time DESC"
-  },
-  {
-    "id": "e252",
-    "topic": "quality",
-    "business_problem": "BP12",
-    "question": "How many calls have no precinct area, by agency?",
-    "sql": "SELECT c.agency, COUNT(*) AS calls, SUM(l.precinct_sca IS NULL) AS calls_without_precinct, ROUND(100 * SUM(l.precinct_sca IS NULL) / COUNT(*), 1) AS pct_without_precinct FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id GROUP BY c.agency ORDER BY calls DESC"
-  },
-  {
-    "id": "e253",
-    "topic": "quality",
-    "business_problem": "BP12",
-    "question": "How many calls have a unit but no outcome, or an outcome but no unit?",
-    "sql": "SELECT SUM(d.unit_id IS NOT NULL AND d.disposition IS NULL) AS unit_without_outcome, SUM(d.unit_id IS NULL AND d.disposition IS NOT NULL) AS outcome_without_unit, COUNT(*) AS disposition_rows FROM call_dispositions d"
-  },
-  {
-    "id": "e254",
-    "topic": "quality",
-    "business_problem": "BP12",
-    "question": "How many addresses have more than one geocoded location?",
-    "sql": "WITH x AS (SELECT address_id, COUNT(*) AS points FROM locations GROUP BY address_id) SELECT COUNT(*) AS addresses_with_several_points, MAX(points) AS max_points FROM x WHERE points > 1"
-  },
-  {
-    "id": "e255",
-    "topic": "quality",
-    "business_problem": "BP12",
-    "question": "How many calls had a negative or invalid time that was cleaned (NULL response time)?",
-    "sql": "SELECT SUM(tot_response_time IS NULL) AS null_response, SUM(time_on_scene IS NULL) AS null_on_scene, SUM(travel_time IS NULL) AS null_travel FROM response_metrics"
-  },
-  {
-    "id": "e260",
-    "topic": "trends",
-    "business_problem": "BP13",
-    "question": "How did the number of priority 1 calls change from January to June?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS priority1_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id WHERE c.priority BETWEEN 10 AND 19 GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e261",
-    "topic": "trends",
-    "business_problem": "BP13",
-    "question": "Which precinct areas had the biggest growth in calls from January to June?",
-    "sql": "SELECT l.precinct_sca, SUM(MONTH(s.call_date) = 1) AS jan_calls, SUM(MONTH(s.call_date) = 6) AS jun_calls, SUM(MONTH(s.call_date) = 6) - SUM(MONTH(s.call_date) = 1) AS change_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN locations l ON l.location_id = c.location_id WHERE l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca ORDER BY change_calls DESC, l.precinct_sca LIMIT 10"
-  },
-  {
-    "id": "e262",
-    "topic": "trends",
-    "business_problem": "BP13",
-    "question": "How did the share of 'NO PROBLEM FOUND' outcomes change by month?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS calls_with_outcome, ROUND(100 * SUM(d.disposition = 'NO PROBLEM FOUND') / COUNT(*), 1) AS pct_no_problem FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition IS NOT NULL GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e263",
-    "topic": "trends",
-    "business_problem": "BP13",
-    "question": "Show the weekly number of assault calls.",
-    "sql": "SELECT MIN(s.call_date) AS week_start, COUNT(*) AS assault_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'ASSAULT' GROUP BY FLOOR(DATEDIFF(s.call_date, '2016-01-04') / 7) ORDER BY week_start"
-  },
-  {
-    "id": "e264",
-    "topic": "trends",
-    "business_problem": "BP13",
-    "question": "How did the average dispatch waiting time change by month for priority 2 calls?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS calls, ROUND(AVG(m.dispatch_time), 1) AS avg_dispatch_min FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 20 AND 29 AND c.officer_initiated = 0 AND m.dispatch_time > 0 GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e270",
-    "topic": "precincts",
-    "business_problem": "BP10",
-    "question": "Compare all precincts: calls, priority 1 calls and average response time.",
-    "sql": "SELECT LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) AS precinct, COUNT(*) AS calls, SUM(c.priority BETWEEN 10 AND 19) AS priority1_calls, ROUND(AVG(CASE WHEN c.officer_initiated = 0 AND m.tot_response_time > 0 THEN m.tot_response_time END), 1) AS avg_response_min FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN response_metrics m ON m.call_no = c.call_no WHERE l.precinct_sca IS NOT NULL GROUP BY precinct ORDER BY calls DESC"
-  },
-  {
-    "id": "e271",
-    "topic": "precincts",
-    "business_problem": "BP10",
-    "question": "How many units worked in each precinct (units that handled calls there)?",
-    "sql": "SELECT LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) AS precinct, COUNT(DISTINCT d.unit_id) AS units, COUNT(*) AS calls, ROUND(COUNT(*) / COUNT(DISTINCT d.unit_id), 1) AS calls_per_unit FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN call_dispositions d ON d.call_no = c.call_no WHERE l.precinct_sca IS NOT NULL AND d.unit_id IS NOT NULL GROUP BY precinct ORDER BY calls_per_unit DESC"
-  },
-  {
-    "id": "e272",
-    "topic": "precincts",
-    "business_problem": "BP10",
-    "question": "Which precinct has the longest average dispatch waiting time for citizen calls?",
-    "sql": "SELECT LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) AS precinct, COUNT(*) AS calls, ROUND(AVG(m.dispatch_time), 1) AS avg_dispatch_min FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN response_metrics m ON m.call_no = c.call_no WHERE c.officer_initiated = 0 AND m.dispatch_time > 0 AND l.precinct_sca IS NOT NULL GROUP BY precinct ORDER BY avg_dispatch_min DESC"
-  },
-  {
-    "id": "e273",
-    "topic": "precincts",
-    "business_problem": "BP10",
-    "question": "How many calls per day does each precinct get on average?",
-    "sql": "SELECT LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) AS precinct, COUNT(*) AS calls, ROUND(COUNT(*) / 180, 1) AS avg_calls_per_day FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id WHERE l.precinct_sca IS NOT NULL GROUP BY precinct ORDER BY calls DESC"
-  },
-  {
-    "id": "e274",
-    "topic": "precincts",
-    "business_problem": "BP10",
-    "question": "Which scout car areas belong to precinct 6 and how many calls did each get?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id WHERE LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) = '6' GROUP BY l.precinct_sca ORDER BY calls DESC"
-  },
-  {
-    "id": "e280",
-    "topic": "waste",
-    "business_problem": "BP3",
-    "question": "How many hours did police spend on scene at calls that ended as false alarms?",
-    "sql": "SELECT COUNT(*) AS calls, ROUND(SUM(m.time_on_scene) / 60, 1) AS hours_on_scene FROM emergency_calls c JOIN call_dispositions d ON d.call_no = c.call_no JOIN response_metrics m ON m.call_no = c.call_no WHERE d.disposition LIKE 'FALSE ALARM%' AND m.time_on_scene > 0"
-  },
-  {
-    "id": "e281",
-    "topic": "waste",
-    "business_problem": "BP3",
-    "question": "Which precinct areas have the highest share of 'NO PROBLEM FOUND' outcomes?",
-    "sql": "SELECT l.precinct_sca, COUNT(*) AS calls_with_outcome, ROUND(100 * SUM(d.disposition = 'NO PROBLEM FOUND') / COUNT(*), 1) AS pct_no_problem FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN call_dispositions d ON d.call_no = c.call_no WHERE d.disposition IS NOT NULL AND l.precinct_sca IS NOT NULL GROUP BY l.precinct_sca HAVING COUNT(*) >= 500 ORDER BY pct_no_problem DESC, l.precinct_sca LIMIT 10"
-  },
-  {
-    "id": "e282",
-    "topic": "waste",
-    "business_problem": "BP3",
-    "question": "How many prank and hang-up calls were there per day on average?",
-    "sql": "SELECT COUNT(*) AS prank_other_calls, ROUND(COUNT(*) / 180, 1) AS avg_per_day FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'PRANK/OTHER'"
-  },
-  {
-    "id": "e283",
-    "topic": "waste",
-    "business_problem": "BP3",
-    "question": "Which addresses have the most false alarms?",
-    "sql": "SELECT a.incident_address, COUNT(*) AS false_alarms FROM emergency_calls c JOIN call_dispositions d ON d.call_no = c.call_no JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE d.disposition LIKE 'FALSE ALARM%' GROUP BY a.address_id, a.incident_address ORDER BY false_alarms DESC, a.incident_address LIMIT 10"
-  },
-  {
-    "id": "e284",
-    "topic": "waste",
-    "business_problem": "BP3",
-    "question": "How many calls were duplicates or cancelled?",
-    "sql": "SELECT d.disposition, COUNT(*) AS calls FROM call_dispositions d WHERE d.disposition IN ('DUP', 'CAN', 'CANCELLED BY CALLER', 'CANCELLED BY DISPATCH') GROUP BY d.disposition ORDER BY calls DESC"
-  },
-  {
-    "id": "e290",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "How many calls came from Wayne State University campus addresses?",
-    "sql": "SELECT COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE a.incident_address LIKE '% WSU'"
-  },
-  {
-    "id": "e291",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "Which addresses had the most burglary calls?",
-    "sql": "SELECT a.incident_address, COUNT(*) AS burglary_calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE t.category = 'BURGLARY' GROUP BY a.address_id, a.incident_address ORDER BY burglary_calls DESC, a.incident_address LIMIT 10"
-  },
-  {
-    "id": "e292",
-    "topic": "places",
-    "business_problem": "BP4",
-    "question": "How many calls came from Woodward Avenue (any spelling of the street)?",
-    "sql": "SELECT COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id WHERE a.incident_address LIKE '%WOODWARD%'"
-  },
-  {
-    "id": "e295",
-    "topic": "ru",
-    "business_problem": "BP3",
-    "question": "Какие категории звонков самые частые?",
-    "sql": "SELECT t.category, COUNT(*) AS calls FROM emergency_calls c JOIN call_types t ON t.call_code = c.call_code GROUP BY t.category ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e296",
-    "topic": "ru",
-    "business_problem": "BP10",
-    "question": "Какой участок полиции получает больше всего звонков?",
-    "sql": "SELECT LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2) AS precinct, COUNT(*) AS calls FROM emergency_calls c JOIN locations l ON l.location_id = c.location_id WHERE l.precinct_sca IS NOT NULL GROUP BY precinct ORDER BY calls DESC LIMIT 10"
-  },
-  {
-    "id": "e297",
-    "topic": "ru",
-    "business_problem": "BP8",
-    "question": "Сколько ДТП было в каждом месяце?",
-    "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS accident_calls FROM emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id JOIN call_types t ON t.call_code = c.call_code WHERE t.category = 'ACCIDENT' GROUP BY month ORDER BY month"
-  },
-  {
-    "id": "e298",
-    "topic": "ru",
-    "business_problem": "BP1",
-    "question": "Как быстро полиция приезжает на самые срочные вызовы?",
-    "sql": "SELECT ROUND(AVG(m.tot_response_time), 1) AS avg_response_min FROM emergency_calls c JOIN response_metrics m ON m.call_no = c.call_no WHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0"
-  }
+ {
+  "id": "q01",
+  "topic": "response",
+  "business_problem": "BP1",
+  "question": "Which 10 police precincts (scout car areas) have the slowest average response time for priority 1 emergencies?",
+  "sql": "SELECT l.precinct_sca, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min\nFROM emergency_calls c\nJOIN locations l ON l.location_id = c.location_id\nJOIN response_metrics m ON m.call_no = c.call_no\nWHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 0 AND l.precinct_sca IS NOT NULL\nGROUP BY l.precinct_sca\nHAVING COUNT(*) >= 50\nORDER BY avg_response_min DESC, l.precinct_sca\nLIMIT 10"
+ },
+ {
+  "id": "q02",
+  "topic": "response",
+  "business_problem": "BP1",
+  "question": "What is the average intake, dispatch, travel and total response time for each priority level?",
+  "sql": "SELECT FLOOR(c.priority / 10) AS priority_level, COUNT(*) AS calls,\n       ROUND(AVG(m.intake_time), 1) AS avg_intake_min, ROUND(AVG(m.dispatch_time), 1) AS avg_dispatch_min,\n       ROUND(AVG(m.travel_time), 1) AS avg_travel_min, ROUND(AVG(m.tot_response_time), 1) AS avg_total_response_min\nFROM emergency_calls c\nJOIN response_metrics m ON m.call_no = c.call_no\nWHERE c.officer_initiated = 0 AND m.tot_response_time > 0\nGROUP BY priority_level\nORDER BY priority_level"
+ },
+ {
+  "id": "q03",
+  "topic": "response",
+  "business_problem": "BP1",
+  "question": "How many priority 1 calls took longer than 30 minutes to get a response, by month?",
+  "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS slow_priority1_calls\nFROM emergency_calls c\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nJOIN response_metrics m ON m.call_no = c.call_no\nWHERE c.priority BETWEEN 10 AND 19 AND c.officer_initiated = 0 AND m.tot_response_time > 30\nGROUP BY month\nORDER BY month"
+ },
+ {
+  "id": "q04",
+  "topic": "time",
+  "business_problem": "BP2",
+  "question": "How many 911 calls are received in each hour of the day?",
+  "sql": "SELECT s.call_hour, COUNT(*) AS calls\nFROM emergency_calls c\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nGROUP BY s.call_hour\nORDER BY s.call_hour"
+ },
+ {
+  "id": "q05",
+  "topic": "time",
+  "business_problem": "BP2",
+  "question": "Which day of the week has the most calls that were not initiated by officers?",
+  "sql": "SELECT DAYNAME(s.call_date) AS day_of_week, COUNT(*) AS calls\nFROM emergency_calls c\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nWHERE c.officer_initiated = 0\nGROUP BY day_of_week\nORDER BY calls DESC"
+ },
+ {
+  "id": "q06",
+  "topic": "time",
+  "business_problem": "BP2",
+  "question": "What are the 5 busiest date-hour slots in the dataset?",
+  "sql": "SELECT s.call_date, s.call_hour, COUNT(*) AS calls\nFROM emergency_calls c\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nGROUP BY s.shift_id, s.call_date, s.call_hour\nORDER BY calls DESC\nLIMIT 5"
+ },
+ {
+  "id": "q07",
+  "topic": "time",
+  "business_problem": "BP2",
+  "question": "How does the number of assault calls change by hour of the day?",
+  "sql": "SELECT s.call_hour, COUNT(*) AS assault_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nWHERE t.category = 'ASSAULT'\nGROUP BY s.call_hour\nORDER BY s.call_hour"
+ },
+ {
+  "id": "q08",
+  "topic": "types",
+  "business_problem": "BP3",
+  "question": "Which call categories most often end with 'NO PROBLEM FOUND'?",
+  "sql": "SELECT t.category, COUNT(*) AS calls_with_outcome,\n       SUM(d.disposition = 'NO PROBLEM FOUND') AS no_problem_found,\n       ROUND(100 * SUM(d.disposition = 'NO PROBLEM FOUND') / COUNT(*), 1) AS pct_no_problem\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN call_dispositions d ON d.call_no = c.call_no\nWHERE d.disposition IS NOT NULL\nGROUP BY t.category\nHAVING COUNT(*) >= 500\nORDER BY pct_no_problem DESC\nLIMIT 10"
+ },
+ {
+  "id": "q09",
+  "topic": "types",
+  "business_problem": "BP3",
+  "question": "What are the 10 most common call categories and what share of all calls does each have?",
+  "sql": "SELECT t.category, COUNT(*) AS calls,\n       ROUND(100 * COUNT(*) / (SELECT COUNT(*) FROM emergency_calls), 1) AS pct_of_all_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nGROUP BY t.category\nORDER BY calls DESC\nLIMIT 10"
+ },
+ {
+  "id": "q10",
+  "topic": "types",
+  "business_problem": "BP3",
+  "question": "How many calls ended in an arrest for each call category?",
+  "sql": "SELECT t.category, COUNT(*) AS arrests\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN call_dispositions d ON d.call_no = c.call_no\nWHERE d.disposition = 'ARREST'\nGROUP BY t.category\nORDER BY arrests DESC\nLIMIT 10"
+ },
+ {
+  "id": "q11",
+  "topic": "places",
+  "business_problem": "BP4",
+  "question": "Which 10 addresses generated the most 911 calls?",
+  "sql": "SELECT a.incident_address, COUNT(*) AS calls\nFROM emergency_calls c\nJOIN locations l ON l.location_id = c.location_id\nJOIN incident_addresses a ON a.address_id = l.address_id\nWHERE c.officer_initiated = 0\nGROUP BY a.address_id, a.incident_address\nORDER BY calls DESC\nLIMIT 10"
+ },
+ {
+  "id": "q12",
+  "topic": "places",
+  "business_problem": "BP4",
+  "question": "Which addresses had the most family trouble calls?",
+  "sql": "SELECT a.incident_address, COUNT(*) AS family_trouble_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN locations l ON l.location_id = c.location_id\nJOIN incident_addresses a ON a.address_id = l.address_id\nWHERE t.category = 'FAMILY TROUBLE'\nGROUP BY a.address_id, a.incident_address\nORDER BY family_trouble_calls DESC\nLIMIT 10"
+ },
+ {
+  "id": "q13",
+  "topic": "units",
+  "business_problem": "BP5",
+  "question": "Which 10 responding units handled the most calls and how long did they spend on scene on average?",
+  "sql": "SELECT u.unit_code, u.primary_agency, COUNT(*) AS calls_handled, ROUND(AVG(NULLIF(m.time_on_scene, 0)), 1) AS avg_time_on_scene_min\nFROM call_dispositions d\nJOIN responding_units u ON u.unit_id = d.unit_id\nJOIN response_metrics m ON m.call_no = d.call_no\nGROUP BY u.unit_id, u.unit_code, u.primary_agency\nORDER BY calls_handled DESC\nLIMIT 10"
+ },
+ {
+  "id": "q14",
+  "topic": "units",
+  "business_problem": "BP5",
+  "question": "How many calls did each agency handle and what share were officer-initiated?",
+  "sql": "SELECT c.agency, COUNT(*) AS calls, ROUND(100 * AVG(c.officer_initiated), 1) AS pct_officer_initiated\nFROM emergency_calls c\nGROUP BY c.agency\nORDER BY calls DESC"
+ },
+ {
+  "id": "q15",
+  "topic": "response",
+  "business_problem": "BP1",
+  "question": "What is the average total response time for burglary calls in March 2016?",
+  "sql": "SELECT COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nJOIN response_metrics m ON m.call_no = c.call_no\nWHERE t.category = 'BURGLARY' AND s.call_date BETWEEN '2016-03-01' AND '2016-03-31' AND c.officer_initiated = 0 AND m.tot_response_time > 0"
+ },
+ {
+  "id": "q16",
+  "topic": "outcomes",
+  "business_problem": "BP3",
+  "question": "How much time on scene did officers spend on calls where no problem was found?",
+  "sql": "SELECT COUNT(*) AS calls, ROUND(SUM(m.time_on_scene) / 60, 1) AS hours_on_scene,\n       ROUND(AVG(m.time_on_scene), 1) AS avg_on_scene_min\nFROM call_dispositions d\nJOIN response_metrics m ON m.call_no = d.call_no\nWHERE d.disposition = 'NO PROBLEM FOUND' AND m.time_on_scene > 0"
+ },
+ {
+  "id": "q17",
+  "topic": "places",
+  "business_problem": "BP4",
+  "question": "How many addresses called 911 at least 100 times?",
+  "sql": "WITH calls_per_address AS (\n  SELECT l.address_id, COUNT(*) AS calls\n  FROM emergency_calls c\n  JOIN locations l ON l.location_id = c.location_id\n  WHERE c.officer_initiated = 0\n  GROUP BY l.address_id\n)\nSELECT COUNT(*) AS addresses\nFROM calls_per_address\nWHERE calls >= 100"
+ },
+ {
+  "id": "q18",
+  "topic": "units",
+  "business_problem": "BP5",
+  "question": "Which units made the most arrests?",
+  "sql": "SELECT u.unit_code, u.primary_agency, COUNT(*) AS arrests\nFROM call_dispositions d\nJOIN responding_units u ON u.unit_id = d.unit_id\nWHERE d.disposition = 'ARREST'\nGROUP BY u.unit_id, u.unit_code, u.primary_agency\nORDER BY arrests DESC\nLIMIT 10"
+ },
+ {
+  "id": "q19",
+  "topic": "violent",
+  "business_problem": "BP6",
+  "question": "How many violent calls (assault, robbery, rape, shootings) were there per month?",
+  "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS violent_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nWHERE t.category IN ('ASSAULT', 'ROBBERY', 'RAPE')\n   OR c.call_description LIKE '%SHOOT%' OR c.call_description LIKE '%SHOT%'\nGROUP BY month\nORDER BY month"
+ },
+ {
+  "id": "q20",
+  "topic": "violent",
+  "business_problem": "BP6",
+  "question": "Which precinct areas have the most shooting calls?",
+  "sql": "SELECT l.precinct_sca, COUNT(*) AS shooting_calls\nFROM emergency_calls c\nJOIN locations l ON l.location_id = c.location_id\nWHERE (c.call_description LIKE '%SHOOT%' OR c.call_description LIKE '%SHOT%')\n  AND l.precinct_sca IS NOT NULL\nGROUP BY l.precinct_sca\nORDER BY shooting_calls DESC, l.precinct_sca\nLIMIT 10"
+ },
+ {
+  "id": "q21",
+  "topic": "violent",
+  "business_problem": "BP6",
+  "question": "At what hours do shootings happen most often?",
+  "sql": "SELECT s.call_hour, COUNT(*) AS shooting_calls\nFROM emergency_calls c\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nWHERE c.call_description LIKE '%SHOOT%' OR c.call_description LIKE '%SHOT%'\nGROUP BY s.call_hour\nORDER BY s.call_hour"
+ },
+ {
+  "id": "q22",
+  "topic": "violent",
+  "business_problem": "BP6",
+  "question": "What is the average response time for robbery calls compared to assault calls?",
+  "sql": "SELECT t.category, COUNT(*) AS calls, ROUND(AVG(m.tot_response_time), 1) AS avg_response_min\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN response_metrics m ON m.call_no = c.call_no\nWHERE t.category IN ('ROBBERY', 'ASSAULT') AND c.officer_initiated = 0 AND m.tot_response_time > 0\nGROUP BY t.category\nORDER BY t.category"
+ },
+ {
+  "id": "q23",
+  "topic": "domestic",
+  "business_problem": "BP7",
+  "question": "How many family trouble calls were there each month?",
+  "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS family_trouble_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nWHERE t.category = 'FAMILY TROUBLE'\nGROUP BY month\nORDER BY month"
+ },
+ {
+  "id": "q24",
+  "topic": "domestic",
+  "business_problem": "BP7",
+  "question": "On which day of the week are family trouble calls most common?",
+  "sql": "SELECT DAYNAME(s.call_date) AS day_of_week, COUNT(*) AS family_trouble_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nWHERE t.category = 'FAMILY TROUBLE'\nGROUP BY day_of_week\nORDER BY family_trouble_calls DESC"
+ },
+ {
+  "id": "q25",
+  "topic": "domestic",
+  "business_problem": "BP7",
+  "question": "How did family trouble calls end?",
+  "sql": "SELECT d.disposition, COUNT(*) AS calls, ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS pct_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN call_dispositions d ON d.call_no = c.call_no\nWHERE t.category = 'FAMILY TROUBLE' AND d.disposition IS NOT NULL\nGROUP BY d.disposition\nORDER BY calls DESC\nLIMIT 10"
+ },
+ {
+  "id": "q26",
+  "topic": "domestic",
+  "business_problem": "BP7",
+  "question": "How many addresses had 10 or more family trouble calls?",
+  "sql": "WITH calls_per_address AS (\n  SELECT l.address_id, COUNT(*) AS calls\n  FROM emergency_calls c\n  JOIN call_types t ON t.call_code = c.call_code\n  JOIN locations l ON l.location_id = c.location_id\n  WHERE t.category = 'FAMILY TROUBLE'\n  GROUP BY l.address_id\n)\nSELECT COUNT(*) AS addresses\nFROM calls_per_address\nWHERE calls >= 10"
+ },
+ {
+  "id": "q27",
+  "topic": "traffic",
+  "business_problem": "BP8",
+  "question": "How many car accidents were there each month?",
+  "sql": "SELECT DATE_FORMAT(s.call_date, '%Y-%m') AS month, COUNT(*) AS accident_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nWHERE t.category = 'ACCIDENT'\nGROUP BY month\nORDER BY month"
+ },
+ {
+  "id": "q28",
+  "topic": "traffic",
+  "business_problem": "BP8",
+  "question": "At what hours do car accidents happen most?",
+  "sql": "SELECT s.call_hour, COUNT(*) AS accident_calls\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN dispatch_shifts s ON s.shift_id = c.shift_id\nWHERE t.category = 'ACCIDENT'\nGROUP BY s.call_hour\nORDER BY s.call_hour"
+ },
+ {
+  "id": "q29",
+  "topic": "traffic",
+  "business_problem": "BP8",
+  "question": "How many accidents had injuries?",
+  "sql": "SELECT COUNT(*) AS injury_accidents\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nWHERE t.category = 'ACCIDENT' AND c.call_description LIKE '%INJ%'"
+ },
+ {
+  "id": "q30",
+  "topic": "traffic",
+  "business_problem": "BP8",
+  "question": "What share of traffic stops ended with a ticket?",
+  "sql": "SELECT COUNT(*) AS stops_with_outcome, SUM(d.disposition = 'TICKET ISSUED') AS tickets,\n       ROUND(100 * SUM(d.disposition = 'TICKET ISSUED') / COUNT(*), 1) AS pct_ticket\nFROM emergency_calls c\nJOIN call_types t ON t.call_code = c.call_code\nJOIN call_dispositions d ON d.call_no = c.call_no\nWHERE t.category IN ('TS', 'T') AND d.disposition IS NOT NULL"
+ }
 ]

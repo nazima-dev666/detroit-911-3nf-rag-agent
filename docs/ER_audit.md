@@ -15,7 +15,7 @@ The model was checked on the real data after loading the cleaned CSV with `sql/0
 | responding_units | 1,749 | yes |
 | call_types | 293 | no: a small lookup table, needed only for 3NF |
 
-Seven tables have more than 1,000 rows, so the "at least 5 tables with 1,000+ rows" requirement is met without counting `call_types`.
+Seven tables have more than 1,000 rows. `call_types` is the exception: a small lookup table, kept because without it `category` would break 3NF.
 
 ## Changes from the first model and why
 
@@ -50,7 +50,7 @@ emergency_calls had both `call_datetime` and `shift_id`, and the shift is fully 
 | emergency_calls → call_dispositions | 1 : 0..1 (UNIQUE call_no; not every call has an outcome) |
 | responding_units → call_dispositions | 1 : N (unit_id can be NULL) |
 
-The diagram (`EER-Diagram.mwb`, `docs/er_diagram.png`) is generated from the live database with Workbench → Database → Reverse Engineer, so it always matches the schema.
+`docs/er_diagram.png` is drawn by `sql/make_er_diagram.py` straight from the live database (`information_schema`), so it always matches the schema. Crow's foot notation: `||` one, `>|` one or many, `o|` zero or one, `>o` zero or many. `EER-Diagram.mwb` is the same model for MySQL Workbench.
 
 ## Data problems and how they were handled
 
@@ -71,4 +71,4 @@ The diagram (`EER-Diagram.mwb`, `docs/er_diagram.png`) is generated from the liv
 - No duplicate primary keys after cleaning.
 - No negative times, no zero coordinates, no "UNKNOWN" addresses.
 - `call_code → category` holds for every code.
-- All 24 reference SQL queries run on this schema (0.02–4 s).
+- All 41 reference SQL queries (30 examples + 11 hold-out) run on this schema, on MySQL/MariaDB and on the DuckDB copy, with the same results.

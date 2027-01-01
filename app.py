@@ -71,10 +71,10 @@ def md_html(text: str) -> str:
 
 # ------------------------------------------------------------------ data
 EXAMPLES = json.load(open(BASE / "rag/app_questions.json", encoding="utf-8"))
-GROUPS = {"staff": "Shifts and workload", "slow": "Where help is slowest",
+# one group per business problem (BP1-BP8 in docs/business_problems.md)
+GROUPS = {"slow": "Where help is slowest", "staff": "Shifts and workload",
           "types": "Call types and outcomes", "places": "Repeat-call addresses", "units": "Units and agencies",
-          "violent": "Violent crime and domestic calls", "traffic": "Traffic safety",
-          "precincts": "Precincts compared", "trends": "Trends over time"}
+          "violent": "Violent crime", "family": "Domestic violence", "traffic": "Traffic safety"}
 STARTERS = ["q04", "q01", "q05", "q09"]
 
 
@@ -121,7 +121,7 @@ with st.sidebar:
         st.markdown('<span class="pill warn">● Offline mode (no Gemini)</span>', unsafe_allow_html=True)
     st.markdown("#### Ready questions")
     for g, title in GROUPS.items():
-        with st.expander(title, expanded=(g == "staff")):
+        with st.expander(title, expanded=(g == "slow")):
             for ex in [e for e in EXAMPLES if e["group"] == g]:
                 st.button(ex["question"], key="sb_" + ex["id"], on_click=ask_later, args=(ex["question"],))
     st.divider()
