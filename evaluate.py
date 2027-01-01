@@ -1,4 +1,4 @@
-"""Tests the agent against hand-written gold SQL.
+"""Tests the agent against gold SQL.
 
     python evaluate.py                      # all 41 tests (30 examples + 11 hold-out)
     python evaluate.py --set holdout        # one set: examples | holdout
