@@ -1,11 +1,9 @@
-# Python 3.12 or newer (numpy 2.5.5 needs it)
 # web app (also used by Streamlit Cloud)
 streamlit==1.68.0
 pandas==3.1.2
 numpy==2.5.5
 plotly==7.2.0
 chromadb==1.5.9
-tokenizers==0.23.3   # tokenizers 1.0 breaks Chroma's default embedding model
 google-genai==3.9.0
 duckdb==2.0.1
 sqlglot==30.40.0

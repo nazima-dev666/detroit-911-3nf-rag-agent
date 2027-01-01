@@ -11,8 +11,6 @@ backup_originals/
 notes/
 .ipynb_checkpoints/
 __pycache__/
-.venv/
-docs/er_diagram.dot
 *.pyc
 .DS_Store
 

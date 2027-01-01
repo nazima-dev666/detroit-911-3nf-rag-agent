@@ -9,7 +9,7 @@
   "id": "c_emergency_calls_call_no",
   "table": "emergency_calls",
   "type": "column",
-  "text": "emergency_calls.call_no VARCHAR(30), primary key. Unique call number, e.g. 'P160992496'. The first letter shows the source: P = DPD main dispatch (439,525 calls), W = Wayne State University Police (21,180), H = Highland Park Police (5,119), E (194) and F (83) are small other sources. LEFT(call_no, 1) gives the source letter. Used to join call_dispositions.call_no and response_metrics.call_no."
+  "text": "emergency_calls.call_no VARCHAR(30), primary key. Unique call number, e.g. 'P160992496'. The first letter shows the source: P = DPD main dispatch, W = Wayne State University Police, H = Highland Park Police. Used to join call_dispositions.call_no and response_metrics.call_no."
  },
  {
   "id": "c_emergency_calls_location_id",
@@ -66,12 +66,6 @@
   "text": "Table dispatch_shifts: time dimension, one row per calendar date and hour of the day (4,286 rows, Jan-Jun 2016). Primary key shift_id, unique (call_date, call_hour). Use it for any question about dates, months, days of the week, hours, peak times. Day of week: DAYNAME(call_date); month: DATE_FORMAT(call_date, '%Y-%m'); weekend: DAYOFWEEK(call_date) IN (1,7)."
  },
  {
-  "id": "c_dispatch_shifts_shift_id",
-  "table": "dispatch_shifts",
-  "type": "column",
-  "text": "dispatch_shifts.shift_id INT, primary key: one row per calendar date + hour. emergency_calls.shift_id points here. Average calls per hour slot = COUNT(*) / COUNT(DISTINCT c.shift_id)."
- },
- {
   "id": "c_dispatch_shifts_call_date",
   "table": "dispatch_shifts",
   "type": "column",
@@ -90,12 +84,6 @@
   "text": "Table call_types: lookup of 293 dispatch call codes and the category each belongs to. Primary key call_code. Join emergency_calls.call_code = call_types.call_code to filter or group by category (assault, burglary, accident, etc.)."
  },
  {
-  "id": "c_call_types_call_code",
-  "table": "call_types",
-  "type": "column",
-  "text": "call_types.call_code VARCHAR(30), primary key: numeric dispatch code of the call type (293 codes). Several codes belong to one category; call_description in emergency_calls is the text of the code."
- },
- {
   "id": "c_call_types_category",
   "table": "call_types",
   "type": "column",
@@ -108,76 +96,28 @@
   "text": "Table locations: geocoded places where incidents happened (113,013 rows). Primary key location_id. One address can have several locations if the coordinates or precinct area differ. Links to incident_addresses via address_id. Join emergency_calls.location_id = locations.location_id."
  },
  {
-  "id": "c_locations_location_id",
-  "table": "locations",
-  "type": "column",
-  "text": "locations.location_id INT, primary key. emergency_calls.location_id points here. One address can have several location rows, so to count calls per address group by address_id, not by location_id."
- },
- {
-  "id": "c_locations_address_id",
-  "table": "locations",
-  "type": "column",
-  "text": "locations.address_id INT, foreign key to incident_addresses.address_id. Join incident_addresses to get the text of the address."
- },
- {
   "id": "c_locations_precinct_sca",
   "table": "locations",
   "type": "column",
-  "text": "locations.precinct_sca VARCHAR(10). Police scout car area code, e.g. '612', '1601' (132 areas in 12 precincts). The precinct number is the code without its last two digits: LEFT(precinct_sca, CHAR_LENGTH(precinct_sca) - 2), so '612' is in precinct 6 and '1601' in precinct 16. NULL for about 16% of calls. Use for 'which area' and 'which precinct' questions."
+  "text": "locations.precinct_sca VARCHAR(10). Police precinct scout car area code, e.g. '1601', '612', '510'. The first one or two digits are the precinct number (612 = precinct 6, area 12; 1601 = precinct 16). Can be NULL (about 16% of calls). Use for 'which precinct' or 'which area' questions."
  },
  {
-  "id": "c_locations_latitude",
+  "id": "c_locations_lat_lon",
   "table": "locations",
   "type": "column",
-  "text": "locations.latitude DECIMAL(9,6). WGS84 latitude of the incident, in Detroit about 42.25 to 42.45. NULL when the source had no valid coordinates (about 13% of calls)."
- },
- {
-  "id": "c_locations_longitude",
-  "table": "locations",
-  "type": "column",
-  "text": "locations.longitude DECIMAL(9,6). WGS84 longitude of the incident, in Detroit about -83.29 to -82.91. NULL when the source had no valid coordinates (about 13% of calls)."
+  "text": "locations.latitude and locations.longitude DECIMAL(9,6). WGS84 coordinates of the incident, Detroit is about latitude 42.25-42.45 and longitude -83.29 to -82.91. NULL when the source had no valid coordinates (about 13% of calls)."
  },
  {
   "id": "t_incident_addresses",
   "table": "incident_addresses",
   "type": "table",
-  "text": "Table incident_addresses: 56,494 unique street addresses or intersections, one row each. Primary key address_id. Join locations.address_id = incident_addresses.address_id. Use it for questions about addresses, streets and places that call 911 again and again."
- },
- {
-  "id": "c_incident_addresses_address_id",
-  "table": "incident_addresses",
-  "type": "column",
-  "text": "incident_addresses.address_id INT, primary key. locations.address_id points here. Group by address_id to count calls per address."
- },
- {
-  "id": "c_incident_addresses_incident_address",
-  "table": "incident_addresses",
-  "type": "column",
-  "text": "incident_addresses.incident_address VARCHAR(255), unique. Address in upper case: house number rounded to the block + street + city code, e.g. '11000 MANNING ST DET' (DET = Detroit, HPK = Highland Park, WSU = Wayne State campus). Intersections have two street names and no number. Some streets are spelled in two ways ('MANNING ST' / 'MANNING S'), so search a street by its main word: LIKE '%MANNING%'."
+  "text": "Table incident_addresses: 56,494 unique street addresses or intersections. Primary key address_id. Column incident_address VARCHAR(255) is the uppercase text, e.g. '6500 METTETAL ST DET' (block-level house number + street + city code: DET = Detroit, HPK = Highland Park, WSU = Wayne State University) or an intersection 'WOODWARD AVE MANCHESTER ST HPK'. Join locations.address_id = incident_addresses.address_id. Use LIKE '%MANNING%' to search a street."
  },
  {
   "id": "t_call_dispositions",
   "table": "call_dispositions",
   "type": "table",
   "text": "Table call_dispositions: the outcome of a call and the unit that handled it (273,342 rows; calls with no recorded outcome or unit have no row). Columns: disposition_id PK, call_no (unique, FK to emergency_calls), unit_id (FK to responding_units, can be NULL), disposition. Use INNER JOIN for outcome questions."
- },
- {
-  "id": "c_call_dispositions_disposition_id",
-  "table": "call_dispositions",
-  "type": "column",
-  "text": "call_dispositions.disposition_id INT, primary key (a simple counter). One row per call that has an outcome or a unit. Join by call_no, not by this column."
- },
- {
-  "id": "c_call_dispositions_call_no",
-  "table": "call_dispositions",
-  "type": "column",
-  "text": "call_dispositions.call_no VARCHAR(30), foreign key to emergency_calls.call_no, unique: at most one outcome row per call. 192,759 calls (41%) have no row here, so use LEFT JOIN when you need all calls and INNER JOIN for questions about outcomes or units."
- },
- {
-  "id": "c_call_dispositions_unit_id",
-  "table": "call_dispositions",
-  "type": "column",
-  "text": "call_dispositions.unit_id INT, foreign key to responding_units.unit_id: the unit that handled the call. NULL in 46,048 rows (outcome known but no unit)."
  },
  {
   "id": "c_call_dispositions_disposition",
@@ -192,111 +132,27 @@
   "text": "Table responding_units: 1,749 police units (patrol cars, details) that responded to calls. Primary key unit_id; unit_code VARCHAR(50) is the radio code, e.g. '0201' (precinct 2, car 01), 'WS6885' (Wayne State unit); primary_agency is the agency the unit most often worked for ('DPD', 'WSPD', 'HPP'). Join call_dispositions.unit_id = responding_units.unit_id."
  },
  {
-  "id": "c_responding_units_unit_id",
-  "table": "responding_units",
-  "type": "column",
-  "text": "responding_units.unit_id INT, primary key; call_dispositions.unit_id points here."
- },
- {
-  "id": "c_responding_units_unit_code",
-  "table": "responding_units",
-  "type": "column",
-  "text": "responding_units.unit_code VARCHAR(50), unique radio code of a police unit. Detroit codes start with the precinct number: '0201' = precinct 2, car 01. Codes that start with 'WS' belong to Wayne State University Police."
- },
- {
-  "id": "c_responding_units_primary_agency",
-  "table": "responding_units",
-  "type": "column",
-  "text": "responding_units.primary_agency VARCHAR(20). The agency the unit worked for most often: 'DPD' (1,617 units), 'WSPD' (85), 'HPP' (47)."
- },
- {
   "id": "t_response_metrics",
   "table": "response_metrics",
   "type": "table",
-  "text": "Table response_metrics: timing of each call, all in MINUTES, one row per call (1:1 with emergency_calls via unique call_no). About 70% of rows have tot_response_time = 0: no unit was sent or the call was handled without arriving (officer-initiated calls, prank and hang-up calls, calls handled by phone). 0 means the step did not happen, so ALWAYS filter the averaged column > 0 (e.g. m.tot_response_time > 0) and, for response time, officer_initiated = 0. NULL means the source value was invalid (negative) and was cleaned. City average response time for citizen calls is about 48.5 minutes; priority 1 about 15 minutes."
+  "text": "Table response_metrics: timing of each call, all in MINUTES, one row per call (1:1 with emergency_calls via unique call_no). A value of 0 usually means the step did not happen (e.g. no unit was dispatched), so filter tot_response_time > 0 when computing average response times. NULL means the source value was invalid (negative)."
  },
  {
-  "id": "c_response_metrics_metric_id",
+  "id": "c_response_metrics_times",
   "table": "response_metrics",
   "type": "column",
-  "text": "response_metrics.metric_id INT, primary key (a simple counter). Join by call_no, not by this column."
+  "text": "response_metrics columns, all in minutes, DECIMAL(7,1): intake_time = time to answer and enter the call; dispatch_time = waiting time until a unit was dispatched; travel_time = time from dispatch to arrival on scene; tot_response_time = total time a citizen waits for police to arrive (the main 'response time' KPI; use it whenever a question says response time); time_on_scene = how long the unit stayed at the incident; total_time = whole duration of the call. The parts are recorded separately and do not always add up exactly, so always read the stored column instead of summing parts."
  },
  {
-  "id": "c_response_metrics_call_no",
-  "table": "response_metrics",
-  "type": "column",
-  "text": "response_metrics.call_no VARCHAR(30), foreign key to emergency_calls.call_no, unique: every call has exactly one row of timings (1:1)."
+  "id": "obj_views",
+  "table": "views",
+  "type": "database_object",
+  "text": "Views (read them like tables): v_response_by_precinct(precinct_sca, priority_level, calls, avg_dispatch_min, avg_travel_min, avg_response_min) = response times of citizen calls per precinct area and priority level 1-5; v_calls_by_hour_weekday(day_of_week, day_num, call_hour, calls) = number of calls per weekday and hour; v_outcome_by_category(category, disposition, calls) = how calls of each category ended; v_repeat_addresses(address_id, incident_address, calls) = number of citizen calls per address."
  },
  {
-  "id": "c_response_metrics_intake_time",
-  "table": "response_metrics",
-  "type": "column",
-  "text": "response_metrics.intake_time DECIMAL(7,1), minutes from answering the call to finishing entering it. Average about 2 minutes. Use intake_time > 0."
- },
- {
-  "id": "c_response_metrics_dispatch_time",
-  "table": "response_metrics",
-  "type": "column",
-  "text": "response_metrics.dispatch_time DECIMAL(7,1), minutes the call waited in the queue until a car was dispatched. This is the main reason why priority 2-3 calls are slow (37-60 min of waiting). Words: 'waiting for a car', 'queue time', 'dispatch delay'."
- },
- {
-  "id": "c_response_metrics_travel_time",
-  "table": "response_metrics",
-  "type": "column",
-  "text": "response_metrics.travel_time DECIMAL(7,1), minutes from dispatch until the car arrived on scene (driving time, about 10 minutes for all priorities)."
- },
- {
-  "id": "c_response_metrics_tot_response_time",
-  "table": "response_metrics",
-  "type": "column",
-  "text": "response_metrics.tot_response_time DECIMAL(7,1), total minutes a citizen waited from the call until police arrived. This is THE 'response time' KPI; use it for 'response time', 'how fast', 'how long to arrive', 'время реагирования', 'время прибытия'. Filter c.officer_initiated = 0 AND m.tot_response_time > 0."
- },
- {
-  "id": "c_response_metrics_time_on_scene",
-  "table": "response_metrics",
-  "type": "column",
-  "text": "response_metrics.time_on_scene DECIMAL(7,1), minutes the unit spent at the incident. Use > 0 for averages. For workload in hours use SUM(time_on_scene) / 60."
- },
- {
-  "id": "c_response_metrics_total_time",
-  "table": "response_metrics",
-  "type": "column",
-  "text": "response_metrics.total_time DECIMAL(7,1), minutes of the whole event, from the call until it was closed. Use > 0 for averages."
- },
- {
-  "id": "rule_joins",
-  "table": "all",
-  "type": "rule",
-  "text": "Join paths. calls -> date/hour: emergency_calls c JOIN dispatch_shifts s ON s.shift_id = c.shift_id. calls -> category: JOIN call_types t ON t.call_code = c.call_code. calls -> place: JOIN locations l ON l.location_id = c.location_id JOIN incident_addresses a ON a.address_id = l.address_id. calls -> timings: JOIN response_metrics m ON m.call_no = c.call_no. calls -> outcome and unit: JOIN call_dispositions d ON d.call_no = c.call_no JOIN responding_units u ON u.unit_id = d.unit_id. There is no direct link between units and precinct other than through the calls they handled."
- },
- {
-  "id": "rule_time",
-  "table": "all",
-  "type": "rule",
-  "text": "Time rules. Date range: 2016-01-01 to 2016-06-28 (180 days, January to June 2016, June is incomplete: 28 days). Month: DATE_FORMAT(s.call_date, '%Y-%m') or MONTH(s.call_date). Quarter: QUARTER(s.call_date). Day of week name: DAYNAME(s.call_date); order days with DAYOFWEEK(s.call_date) (1 = Sunday ... 7 = Saturday). Weekend = DAYOFWEEK(s.call_date) IN (1, 7). Night = s.call_hour >= 22 OR s.call_hour < 6. Shift periods: Morning = hours 6-13, Afternoon = 14-21, Night = 22-5. Exact time of the call: c.call_time. 'Per day on average' = COUNT(*) / COUNT(DISTINCT s.call_date)."
- },
- {
-  "id": "rule_response_time",
-  "table": "all",
-  "type": "rule",
-  "text": "Business rules. 'Citizen calls' / 'calls from residents' / 'real 911 calls' = c.officer_initiated = 0. For hotspot / repeat-address questions count only citizen calls. Response time questions: c.officer_initiated = 0 AND m.tot_response_time > 0. To compare the parts of the response time (intake, dispatch, travel), use these same calls for every part and plain AVG, so the parts add up to the total. When a question asks 'which X has the most / slowest' return a ranked list ORDER BY ... DESC with LIMIT 10 unless a number is given; for 'which one' questions LIMIT 1 is fine. For averages over groups add HAVING COUNT(*) >= 50 (or 100) so tiny groups do not top the list, and say so."
- },
- {
-  "id": "rule_user_words",
-  "table": "all",
-  "type": "rule",
-  "text": "How to translate the words of the user into values. Categories (call_types.category): domestic violence / family fight / семейный конфликт = 'FAMILY TROUBLE'; theft / кража = 'LARCENY'; stolen car / угон = 'AUTO THEFT'; break-in / burglary / взлом = 'BURGLARY'; robbery / грабёж / ограбление = 'ROBBERY'; car crash / ДТП / авария = 'ACCIDENT'; traffic stop = category IN ('TS', 'T'); fight / attack / нападение / драка = 'ASSAULT'; sexual assault / изнасилование = 'RAPE'; drugs / наркотики = 'DRUGS'; noise / disturbance / шум = 'DISORDERLY PERSON'; mental health / medical / скорая = 'MEDICAL'; shooting / стрельба = call_description LIKE '%SHOOT%' OR LIKE '%SHOT%'; gun / weapon / оружие = call_description LIKE '%GUN%' OR '%WEAPON%' OR '%ARMED%'; suicide = call_description LIKE '%SUICIDE%'. patrol check = 'SA'; prank / hang up = 'PRANK/OTHER'. Outcomes (call_dispositions.disposition): arrest = 'ARREST'; ticket / fine / штраф = 'TICKET ISSUED'; police report = 'REPORT'; nothing found = 'NO PROBLEM FOUND'; false alarm = LIKE 'FALSE ALARM%'. Places: precinct / участок / отделение = precinct number LEFT(l.precinct_sca, CHAR_LENGTH(l.precinct_sca) - 2); area / scout car area / zone / district / район / зона = l.precinct_sca."
- },
- {
-  "id": "rule_sql",
-  "table": "all",
-  "type": "rule",
-  "text": "SQL dialect: MySQL 8. Allowed: SELECT, WITH (CTE), window functions (ROW_NUMBER, RANK, LAG, SUM() OVER), CASE, IF, DATE_FORMAT, DAYNAME, DAYOFWEEK, MONTH, QUARTER, DATEDIFF, LEFT, CHAR_LENGTH, LOCATE, SUBSTRING, REGEXP, LIKE. Not allowed: CALL, INSERT/UPDATE/DELETE, temporary tables, variables, PERCENTILE functions, several statements. Boolean sums work: SUM(t.category = 'ASSAULT') counts matching rows. Percent of total: ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)."
- },
- {
-  "id": "rule_not_in_data",
-  "table": "all",
-  "type": "rule",
-  "text": "What the database does NOT contain: no caller names, phone numbers or personal data; no victim or suspect information; no crime outcomes in court; no weather, population, income or census data; no data before 2016-01-01 or after 2016-06-28; no other cities; no fire department or EMS response times (only police); no officer names (only unit codes); no costs or budgets. Questions about these are out of scope and must be answered with an explanation, not with a guessed query. Predictions ('how many calls will there be in July') can only be answered by showing the historical trend."
+  "id": "obj_procedures",
+  "table": "procedures",
+  "type": "database_object",
+  "text": "Stored procedures (use CALL): sp_slowest_areas(priority_level INT, top INT) = slowest precinct areas for a priority level, e.g. CALL sp_slowest_areas(1, 10); sp_hourly_load(category VARCHAR or NULL) = calls per hour of day, e.g. CALL sp_hourly_load('ASSAULT'); sp_category_outcomes(category VARCHAR) = share of each outcome for a category, e.g. CALL sp_category_outcomes('DISORDERLY PERSON'); sp_hotspots(category VARCHAR or NULL, min_calls INT) = addresses with many citizen calls, e.g. CALL sp_hotspots('FAMILY TROUBLE', 30)."
  }
 ]
